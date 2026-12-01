@@ -35,7 +35,7 @@ Tap anything to see it big, with its time and how long it lasts.
 
 - **⏳ LAIKMATIS (timer):** the last button at the bottom opens a big Time Timer with 5, 10, 15, 20, 30 and
   40 minute choices; a running timer keeps going if you close it and is there when you come back.
-  Below them, − and + set any number of minutes (1 to 120) to start with ▶.
+  Below them, type any number of minutes (1 to 120) or use − and +, then start with ▶.
   Tapping the next thing on the day view opens the same timer for it: a coloured slice shrinks until it starts.
   A seconds hand sweeps round and the seconds count down, and the screen stays on while it is open.
   At the end it says **LAIKAS!**, the screen flashes, the phone buzzes and a bell rings three times.

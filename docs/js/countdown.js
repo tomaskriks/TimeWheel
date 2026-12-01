@@ -68,7 +68,8 @@ function build() {
       </div>
       <div class="cd-custom">
         <button type="button" class="round" data-cdstep="-1" aria-label="One minute less">−</button>
-        <b id="cdCustom">${custom} min</b>
+        <label class="cd-num"><input id="cdCustom" type="number" inputmode="numeric" min="1" max="120"
+          value="${custom}" aria-label="Minutes"> min</label>
         <button type="button" class="round" data-cdstep="1" aria-label="One minute more">+</button>
         <button type="button" class="pill strong" data-cdmin="custom">▶</button>
       </div>
@@ -143,12 +144,13 @@ function bell(out, hz, t, length) {
 $('countdown').addEventListener('click', (e) => {
   const step = e.target.closest('[data-cdstep]');
   if (step) {
-    custom = Math.min(120, Math.max(1, custom + Number(step.dataset.cdstep)));
-    $('cdCustom').textContent = `${custom} min`;
+    custom = clampMinutes(readCustom() + Number(step.dataset.cdstep));
+    $('cdCustom').value = custom;
     return;
   }
   const b = e.target.closest('[data-cdmin],[data-cdnext]');
   if (b) {
+    if (b.dataset.cdmin === 'custom') custom = readCustom();
     const minutes = b.dataset.cdmin === 'custom' ? custom : Number(b.dataset.cdmin);
     target = b.dataset.cdmin ? (freeRunning = freeTimer(minutes)) : nextThing;
     build();
@@ -156,4 +158,19 @@ $('countdown').addEventListener('click', (e) => {
     $('countdown').close();
   }
 });
+// Typed minutes: tap the number to type any value, e.g. 60.
+const clampMinutes = (n) => Math.min(120, Math.max(1, Math.round(n) || 1));
+const readCustom = () => clampMinutes(Number($('cdCustom').value));
+$('countdown').addEventListener('change', (e) => {
+  if (e.target.id === 'cdCustom') { custom = readCustom(); e.target.value = custom; }
+});
+// Enter on the keyboard starts the timer, instead of closing the screen.
+$('countdown').addEventListener('keydown', (e) => {
+  if (e.target.id === 'cdCustom' && e.key === 'Enter') {
+    e.preventDefault();
+    e.target.blur();
+    $('countdown').querySelector('[data-cdmin="custom"]').click();
+  }
+});
+
 $('countdown').addEventListener('close', () => { clearInterval(ticker); letSleep(); });
