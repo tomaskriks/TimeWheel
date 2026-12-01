@@ -96,14 +96,14 @@ h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
 
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
   height: calc(var(--tabs) + env(safe-area-inset-bottom));
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   background: var(--card); box-shadow: 0 -2px 0 rgba(43, 36, 64, .08);
 }
 .tabs button { display: grid; place-items: center; align-content: center; gap: 2px; border-radius: 18px; }
 .tabs .ti { font-size: 28px; line-height: 1; }
-.tabs .word { font-size: 12px; }
+.tabs .word { font-size: clamp(9px, 2.6vw, 12px); letter-spacing: .02em; }
 .tabs button.on { background: var(--sun); }
 
 .nav-head { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 10px; min-width: 0; }
@@ -422,12 +422,12 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
   .app { padding-bottom: 0; padding-left: calc(var(--rail) + env(safe-area-inset-left)); }
   .tabs {
     top: 0; right: auto; width: calc(var(--rail) + env(safe-area-inset-left)); height: auto;
-    grid-template-columns: 1fr; grid-template-rows: repeat(4, 1fr);
+    grid-template-columns: 1fr; grid-template-rows: repeat(5, 1fr);
     padding: calc(8px + env(safe-area-inset-top)) 6px 8px calc(6px + env(safe-area-inset-left));
     box-shadow: 2px 0 0 rgba(43, 36, 64, .08);
   }
   .tabs .ti { font-size: 24px; }
-  .tabs .word { font-size: 10px; }
+  .tabs .word { font-size: 9px; }
   .top { padding-top: 6px; padding-bottom: 2px; max-width: none; }
   .view { max-width: none; padding-right: calc(12px + env(safe-area-inset-right)); }
   .toast { bottom: 16px; }

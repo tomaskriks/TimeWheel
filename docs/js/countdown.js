@@ -5,10 +5,11 @@ import { timerFace, timerSlice } from './day.js';
 import { duration } from './calendar.js';
 import { $, esc } from './util.js';
 
-const PRESETS = [5, 10, 15, 20, 30];
+const PRESETS = [5, 10, 15, 20, 30, 40];
 const FREE = { word: 'LAIKMATIS', icon: '⏳', color: '#FF5D5D' };
 
-let target = null;    // { word, icon, color, at: ms }
+let target = null;    // { word, icon, color, at: ms }, or null while a time is still to be picked
+let freeRunning = null; // a plain timer keeps running when the countdown is closed
 let nextThing = null; // what the next-thing button goes back to
 let ticker = null;
 let rang = false;
@@ -31,9 +32,12 @@ function letSleep() {
 // The phone drops the lock when the app is hidden; take it again when it comes back.
 document.addEventListener('visibilitychange', () => { if ($('countdown').open) keepAwake(); });
 
-export function openCountdown(next) {
+// From the next-thing card: count down to it. From the ⏳ tab (free = true): a plain timer,
+// the one still running if there is one, or a choice of minutes.
+export function openCountdown(next, free = false) {
   nextThing = next;
-  target = next || freeTimer(10);
+  const running = freeRunning && freeRunning.at > Date.now() ? freeRunning : null;
+  target = free ? running : next || running;
   // Sound needs to be allowed by a tap, so it is set up here, while the finger is on the screen.
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { audio = null; }
   $('countdown').showModal();
@@ -48,15 +52,16 @@ const freeTimer = (minutes) => ({ ...FREE, at: Date.now() + minutes * 60000, min
 function build() {
   rang = false;
   lastText = '';
-  $('countdown').innerHTML = `<form method="dialog" class="cd-body" style="--c:${target.color}">
+  const shown = target || FREE;
+  $('countdown').innerHTML = `<form method="dialog" class="cd-body" style="--c:${shown.color}">
     <button class="round close" value="close" aria-label="Close">✕</button>
-    <div class="cd-dial" id="cdDial">${timerFace(target.color, target.icon)}</div>
+    <div class="cd-dial" id="cdDial">${timerFace(shown.color, shown.icon)}</div>
     <div class="cd-side">
-      <h2 class="word">${esc(target.word)}</h2>
+      <h2 class="word">${esc(shown.word)}</h2>
       <p class="cd-left" id="cdLeft"></p>
       <div class="cd-presets">
         ${nextThing && target !== nextThing ? `<button type="button" class="pill" data-cdnext>${esc(nextThing.icon)} ${esc(nextThing.word)}</button>` : ''}
-        ${PRESETS.map((m) => `<button type="button" class="pill${target.minutes === m ? ' on' : ''}" data-cdmin="${m}">⏳ ${m}</button>`).join('')}
+        ${PRESETS.map((m) => `<button type="button" class="pill${target && target.minutes === m ? ' on' : ''}" data-cdmin="${m}">⏳ ${m}</button>`).join('')}
       </div>
     </div>
   </form>`;
@@ -66,10 +71,16 @@ function build() {
 let lastText = '';
 function tick() {
   if (!$('countdown').open) return void clearInterval(ticker);
+  const dial = $('cdDial');
+  if (!target) {
+    dial.querySelector('.cd-slice').setAttribute('d', '');
+    dial.querySelector('.cd-hand').setAttribute('transform', 'rotate(0 200 200)');
+    if (lastText !== 'pick') { $('cdLeft').innerHTML = 'Kiek minučių? 👇'; lastText = 'pick'; }
+    return;
+  }
   const ms = Math.max(0, target.at - Date.now());
   const left = ms / 60000;
   const done = ms <= 0;
-  const dial = $('cdDial');
   dial.querySelector('.cd-slice').setAttribute('d', timerSlice(left));
   // Seconds left in this minute, counted down on the face like the minutes.
   const secs = done ? 0 : (ms / 1000) % 60;
@@ -106,7 +117,7 @@ function chime() {
 $('countdown').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cdmin],[data-cdnext]');
   if (b) {
-    target = b.dataset.cdmin ? freeTimer(Number(b.dataset.cdmin)) : nextThing;
+    target = b.dataset.cdmin ? (freeRunning = freeTimer(Number(b.dataset.cdmin))) : nextThing;
     build();
   } else if (e.target === $('countdown')) {
     $('countdown').close();

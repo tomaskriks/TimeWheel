@@ -120,12 +120,7 @@ $('view').addEventListener('click', (e) => {
   if (!t) return;
   const d = t.dataset;
   if (d.d !== undefined) return void showDetail(tagged[Number(d.d)]);
-  if (d.countdown !== undefined) {
-    const ctx = context();
-    const next = ctx.nn.next;
-    return void openCountdown(next && { word: next.item.word, icon: next.item.icon, color: next.item.color,
-      at: startOfDay(ctx.now).getTime() + next.start * 60000 });
-  }
+  if (d.countdown !== undefined) return void openCountdown(nextTarget());
   if (d.dayshift !== undefined) ui.dayShift = d.dayshift === '0' ? 0 : ui.dayShift + Number(d.dayshift);
   if (d.week !== undefined) { ui.weekShift = d.week === '0' ? 0 : ui.weekShift + Number(d.week); ui.weekDay = null; }
   if (d.weekday !== undefined) {
@@ -156,9 +151,19 @@ $('view').addEventListener('click', (e) => {
   render();
 });
 
+// The next thing today, as something the countdown can count down to.
+function nextTarget() {
+  const now = new Date();
+  const { next } = nowAndNext(state, startOfDay(now), ui.kid, nowMin(now));
+  return next && { word: next.item.word, icon: next.item.icon, color: next.item.color,
+    at: startOfDay(now).getTime() + next.start * 60000 };
+}
+
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
   if (!b) return;
+  // The timer is not a page of its own: it opens the big countdown on top.
+  if (b.dataset.tab === 'timer') return void openCountdown(nextTarget(), true);
   if (ui.tab === b.dataset.tab) {
     // Tapping the open tab again goes back to today.
     Object.assign(ui, { dayShift: 0, weekShift: 0, weekDay: null, monthShift: 0, monthDay: null, yearShift: 0, yearMonth: null });
