@@ -393,6 +393,12 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 .cd-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .cd-presets .pill { min-height: 40px; padding: 0 12px; }
 .cd-presets .pill.on { background: var(--ink); color: #fff; }
+.cd-custom { display: flex; align-items: center; gap: 8px; }
+.cd-custom b { min-width: 72px; text-align: center; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cd-custom .round { font-size: 24px; font-weight: 900; }
+/* When the time is up, the whole screen flashes in the thing's colour for a few seconds. */
+.cd-body.done { animation: flash .8s 6 alternate; }
+@keyframes flash { to { background: color-mix(in srgb, var(--c) 45%, var(--bg)); } }
 @media (orientation: landscape) and (max-height: 560px) {
   .cd-body { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
   .cd-dial { width: calc(100dvh - 40px); }

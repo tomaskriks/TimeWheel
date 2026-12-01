@@ -6,6 +6,7 @@ import { duration } from './calendar.js';
 import { $, esc } from './util.js';
 
 const PRESETS = [5, 10, 15, 20, 30, 40];
+let custom = 1;   // minutes in the "any time" row, remembered while the app is open
 const FREE = { word: 'LAIKMATIS', icon: '⏳', color: '#FF5D5D' };
 
 let target = null;    // { word, icon, color, at: ms }, or null while a time is still to be picked
@@ -63,6 +64,12 @@ function build() {
         ${nextThing && target !== nextThing ? `<button type="button" class="pill" data-cdnext>${esc(nextThing.icon)} ${esc(nextThing.word)}</button>` : ''}
         ${PRESETS.map((m) => `<button type="button" class="pill${target && target.minutes === m ? ' on' : ''}" data-cdmin="${m}">⏳ ${m}</button>`).join('')}
       </div>
+      <div class="cd-custom">
+        <button type="button" class="round" data-cdstep="-1" aria-label="One minute less">−</button>
+        <b id="cdCustom">${custom} min</b>
+        <button type="button" class="round" data-cdstep="1" aria-label="One minute more">+</button>
+        <button type="button" class="pill strong" data-cdmin="custom">▶</button>
+      </div>
     </div>
   </form>`;
   tick();
@@ -86,6 +93,7 @@ function tick() {
   const secs = done ? 0 : (ms / 1000) % 60;
   dial.querySelector('.cd-hand').setAttribute('transform', `rotate(${-secs * 6} 200 200)`);
   dial.classList.toggle('done', done);
+  dial.closest('.cd-body').classList.toggle('done', done);
   const whole = Math.ceil(ms / 1000);
   const text = done ? '<b class="word">LAIKAS!</b>'
     : left > 60 ? `po ${duration(Math.ceil(left))}`
@@ -95,29 +103,52 @@ function tick() {
   if (done && !rang) { rang = true; chime(); }
 }
 
-// Three soft rising notes.
+// A bright bell: three rising notes, rung three times, so it is heard across the room.
+// The phone also buzzes where it can.
 function chime() {
+  try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch { /* no buzz */ }
   if (!audio) return;
   try {
-    [523, 659, 784].forEach((hz, i) => {
-      const t = audio.currentTime + i * 0.35;
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      osc.frequency.value = hz;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.3, t + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(t);
-      osc.stop(t + 0.65);
-    });
+    audio.resume();
+    const out = audio.createDynamicsCompressor();
+    out.connect(audio.destination);
+    const start = audio.currentTime + 0.05;
+    for (let round = 0; round < 3; round++) {
+      [784, 988, 1175, 1568].forEach((hz, i) => {
+        const t = start + round * 1.6 + i * 0.18;
+        bell(out, hz, t, i === 3 ? 1.4 : 0.7);
+      });
+    }
   } catch { /* no sound, the screen still says LAIKAS! */ }
 }
 
+// One struck note: a quick, loud hit that rings out, with the slightly off overtones of a real bell.
+function bell(out, hz, t, length) {
+  for (const [ratio, level, wave] of [[1, 0.9, 'triangle'], [2.76, 0.35, 'sine'], [5.4, 0.15, 'sine']]) {
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = wave;
+    osc.frequency.value = hz * ratio;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(level, t + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length / ratio ** 0.5);
+    osc.connect(gain).connect(out);
+    osc.start(t);
+    osc.stop(t + length + 0.05);
+  }
+}
+
 $('countdown').addEventListener('click', (e) => {
+  const step = e.target.closest('[data-cdstep]');
+  if (step) {
+    custom = Math.min(120, Math.max(1, custom + Number(step.dataset.cdstep)));
+    $('cdCustom').textContent = `${custom} min`;
+    return;
+  }
   const b = e.target.closest('[data-cdmin],[data-cdnext]');
   if (b) {
-    target = b.dataset.cdmin ? (freeRunning = freeTimer(Number(b.dataset.cdmin))) : nextThing;
+    const minutes = b.dataset.cdmin === 'custom' ? custom : Number(b.dataset.cdmin);
+    target = b.dataset.cdmin ? (freeRunning = freeTimer(minutes)) : nextThing;
     build();
   } else if (e.target === $('countdown')) {
     $('countdown').close();
