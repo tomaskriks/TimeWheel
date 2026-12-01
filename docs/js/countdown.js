@@ -40,6 +40,8 @@ export function openCountdown(next, free = false) {
   const running = freeRunning && freeRunning.at > Date.now() ? freeRunning : null;
   target = free ? running : next || running;
   // Sound needs to be allowed by a tap, so it is set up here, while the finger is on the screen.
+  // On iPhones, "playback" lets the bell ring even with the silent switch on.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older phones */ }
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { audio = null; }
   $('countdown').showModal();
   build();
