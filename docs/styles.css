@@ -112,7 +112,7 @@ h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
 .nav-label .word { overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; font-size: clamp(13px, 4vw, 18px); }
 .nav-label .numbadge { font-size: 16px; }
 .wk-label { display: grid; line-height: 1.15; }
-.today-btn { background: var(--sun); font-size: 22px; }
+.today-btn { background: var(--card); font-size: 24px; box-shadow: 0 0 0 3px var(--sun), 0 2px 0 rgba(43, 36, 64, .12); }
 .nav-head small { color: var(--soft); font-weight: 700; white-space: nowrap; }
 
 /* ---------- round dials ---------- */
@@ -388,7 +388,7 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 .cd-side { display: grid; justify-items: center; gap: 8px; text-align: center; }
 .cd-side h2 { font-size: 30px; margin: 0; }
 .cd-left { margin: 0; font-size: 22px; font-weight: 800; color: var(--soft); }
-.cd-left b { color: var(--ink); font-size: 34px; }
+.cd-left b { color: var(--ink); font-size: 34px; font-variant-numeric: tabular-nums; }
 .cd-left .word { font-size: 44px; color: var(--c); }
 .cd-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .cd-presets .pill { min-height: 40px; padding: 0 12px; }

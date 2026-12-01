@@ -138,12 +138,13 @@ function clock24Dial(ctx) {
 
 // ---------- countdown: like a Time Timer, the colour shrinks until it is time ----------
 
-export function timerFace(left, color, pic) {
+// The coloured slice for the minutes left (at most one full turn of 60 minutes).
+export const timerSlice = (left) => (left > 0 ? arc(C, C, 0, 160, 360 - Math.min(left, 60) * 6, 360) : '');
+
+// The face is drawn once; the countdown then moves the slice and the seconds hand.
+export function timerFace(color, pic) {
   const out = [`<circle cx="${C}" cy="${C}" r="192" fill="#fff" stroke="#2B2440" stroke-width="6"/>`];
-  if (left > 0) {
-    const deg = Math.min(left, 60) * 6;
-    out.push(`<path d="${arc(C, C, 0, 160, 360 - deg, 360)}" fill="${color}"/>`);
-  }
+  out.push(`<path class="cd-slice" d="" fill="${color}"/>`);
   for (let t = 0; t < 60; t++) {
     const [x1, y1] = polar(C, C, 186, -t * 6);
     const [x2, y2] = polar(C, C, t % 5 ? 179 : 170, -t * 6);
@@ -153,6 +154,10 @@ export function timerFace(left, color, pic) {
     const [x, y] = polar(C, C, 148, -t * 6);
     out.push(`<text x="${x}" y="${y}" class="timernum" text-anchor="middle" dominant-baseline="central">${t}</text>`);
   }
+  // A thin seconds hand that sweeps back to 0 every minute, so the timer is plainly running.
+  out.push(`<g class="cd-hand" transform="rotate(0 ${C} ${C})">
+    <line x1="${C}" y1="${C}" x2="${C}" y2="${C - 182}" stroke="#2B2440" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="${C}" cy="${C - 176}" r="9" fill="${color}" stroke="#2B2440" stroke-width="3"/></g>`);
   out.push(`<circle cx="${C}" cy="${C}" r="66" fill="#fff" stroke="#2B2440" stroke-width="4"/>`);
   out.push(svgIcon(pic, C, C, 80));
   return svg(out);

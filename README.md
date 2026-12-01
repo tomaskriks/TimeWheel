@@ -34,6 +34,7 @@ Tap anything to see it big, with its time and how long it lasts.
   <img src="screenshots/5-clock24.jpg" width="200" alt="The 24-hour clock"> <img src="screenshots/6-countdown.jpg" width="200" alt="The countdown">
 
 - **⏳ Countdown:** tap the next thing to open a big Time Timer: a coloured slice shrinks until it starts.
+  A seconds hand sweeps round and the seconds count down, and the screen stays on while it is open.
   There are also plain 5, 10, 15, 20 and 30 minute timers. At the end it says **LAIKAS!** with a little chime.
 - **📅 SAVAITĖ (week):** seven days in a row, numbered 1 to 7 in rainbow colours (Thursday is a green 4).
   Today is big and yellow, the weekend is green, past days get a ✓, and coming days show one 🌙 per night to sleep.

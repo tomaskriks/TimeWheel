@@ -1,7 +1,7 @@
 // The big countdown: like a Time Timer, a coloured slice shrinks until it is time.
 // It opens from the "next" card for the next thing, or as a plain timer (5, 10, 15 ... minutes).
 
-import { timerFace } from './day.js';
+import { timerFace, timerSlice } from './day.js';
 import { duration } from './calendar.js';
 import { $, esc } from './util.js';
 
@@ -13,6 +13,23 @@ let nextThing = null; // what the next-thing button goes back to
 let ticker = null;
 let rang = false;
 let audio = null;
+let wakeLock = null;
+
+// Keep the screen on while the countdown is open (where the phone allows it).
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch { wakeLock = null; }
+}
+function letSleep() {
+  if (wakeLock) wakeLock.release().catch(() => {});
+  wakeLock = null;
+}
+// The phone drops the lock when the app is hidden; take it again when it comes back.
+document.addEventListener('visibilitychange', () => { if ($('countdown').open) keepAwake(); });
 
 export function openCountdown(next) {
   nextThing = next;
@@ -21,17 +38,19 @@ export function openCountdown(next) {
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { audio = null; }
   $('countdown').showModal();
   build();
+  keepAwake();
   clearInterval(ticker);
-  ticker = setInterval(tick, 1000);
+  ticker = setInterval(tick, 200);
 }
 
 const freeTimer = (minutes) => ({ ...FREE, at: Date.now() + minutes * 60000, minutes });
 
 function build() {
   rang = false;
+  lastText = '';
   $('countdown').innerHTML = `<form method="dialog" class="cd-body" style="--c:${target.color}">
     <button class="round close" value="close" aria-label="Close">✕</button>
-    <div class="cd-dial" id="cdDial"></div>
+    <div class="cd-dial" id="cdDial">${timerFace(target.color, target.icon)}</div>
     <div class="cd-side">
       <h2 class="word">${esc(target.word)}</h2>
       <p class="cd-left" id="cdLeft"></p>
@@ -44,15 +63,24 @@ function build() {
   tick();
 }
 
+let lastText = '';
 function tick() {
   if (!$('countdown').open) return void clearInterval(ticker);
-  const left = Math.max(0, (target.at - Date.now()) / 60000);
-  const done = left <= 0;
-  $('cdDial').innerHTML = timerFace(left, target.color, target.icon);
-  $('cdDial').classList.toggle('done', done);
-  $('cdLeft').innerHTML = done ? '<b class="word">LAIKAS!</b>'
+  const ms = Math.max(0, target.at - Date.now());
+  const left = ms / 60000;
+  const done = ms <= 0;
+  const dial = $('cdDial');
+  dial.querySelector('.cd-slice').setAttribute('d', timerSlice(left));
+  // Seconds left in this minute, counted down on the face like the minutes.
+  const secs = done ? 0 : (ms / 1000) % 60;
+  dial.querySelector('.cd-hand').setAttribute('transform', `rotate(${-secs * 6} 200 200)`);
+  dial.classList.toggle('done', done);
+  const whole = Math.ceil(ms / 1000);
+  const text = done ? '<b class="word">LAIKAS!</b>'
     : left > 60 ? `po ${duration(Math.ceil(left))}`
-      : `dar <b>${Math.ceil(left)}</b> min`;
+      : whole < 60 ? `dar <b>${whole}</b> s`
+        : `dar <b>${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}</b>`;
+  if (text !== lastText) { $('cdLeft').innerHTML = text; lastText = text; }
   if (done && !rang) { rang = true; chime(); }
 }
 
@@ -84,4 +112,4 @@ $('countdown').addEventListener('click', (e) => {
     $('countdown').close();
   }
 });
-$('countdown').addEventListener('close', () => clearInterval(ticker));
+$('countdown').addEventListener('close', () => { clearInterval(ticker); letSleep(); });
