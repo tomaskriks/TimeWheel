@@ -62,7 +62,7 @@ export function renderMonth(ctx, ui) {
       <div class="nav-head">
         <button class="round" data-month="-1" aria-label="Previous month">◀</button>
         <b class="word">${MONTH_WORDS[first.getMonth()]}${first.getFullYear() !== today.getFullYear() ? ` ${first.getFullYear()}` : ''}</b>
-        ${ui.monthShift ? '<button class="pill" data-month="0">ŠIANDIEN</button>' : ''}
+        ${ui.monthShift ? '<button class="round today-btn" data-month="0" aria-label="This month">☀️</button>' : ''}
         <button class="round" data-month="1" aria-label="Next month">▶</button>
       </div>
       <div class="mgrid">

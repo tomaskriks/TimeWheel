@@ -1,17 +1,18 @@
 import { DAY_WORDS, addDays, duration, hhmm, nights, nowMin, sameDay, sleepsUntil, startOfDay, weekday } from './calendar.js';
+import { openCountdown } from './countdown.js';
 import { nowAndNext, renderDay } from './day.js';
 import { renderMonth } from './month.js';
 import { openParents } from './parents.js';
 import { load, save } from './store.js';
 import { $, esc, icon, toast } from './util.js';
-import { dateWords, renderWeek } from './week.js';
+import { dateWords, numBadge, renderWeek, showDate, showWeekday } from './week.js';
 import { renderYear } from './year.js';
 
 const state = load();
 
 // What the kids are looking at. Remembered so the app opens where it was left.
 const UI_KEY = 'laiko-ratas-ui';
-const ui = { tab: 'day', kid: null, dayShift: 0, weekShift: 0, weekDay: null, monthShift: 0, monthDay: null, yearShift: 0 };
+const ui = { tab: 'day', kid: null, dayShift: 0, weekShift: 0, weekDay: null, monthShift: 0, monthDay: null, yearShift: 0, yearMonth: null };
 try { Object.assign(ui, JSON.parse(localStorage.getItem(UI_KEY) || '{}'), { dayShift: 0, weekShift: 0, monthShift: 0, yearShift: 0, weekDay: null, monthDay: null }); } catch { /* defaults */ }
 const keepUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, kid: ui.kid })); } catch { /* fine */ } };
 if (ui.kid !== null && !state.settings.kids[ui.kid]) ui.kid = null;
@@ -32,7 +33,8 @@ function context() {
 
 function renderHeader(ctx) {
   $('todayWord').textContent = DAY_WORDS[weekday(ctx.now)];
-  $('todayDate').textContent = dateWords(ctx.now);
+  $('todayNum').innerHTML = showWeekday(state) ? numBadge(ctx.now) : '';
+  $('todayDate').textContent = showDate(state) ? dateWords(ctx.now) : '';
   $('kidPick').innerHTML = state.settings.kids.map((k, i) => `<button class="face k${i % 5}${ui.kid === i ? ' on' : ''}"
       data-kid="${i}" aria-pressed="${ui.kid === i}" aria-label="${esc(k.name)}">${k.avatar}</button>`).join('');
   $('kidPick').classList.toggle('filtered', ui.kid !== null);
@@ -44,8 +46,9 @@ function dayNav(ctx) {
   const label = n === 0 ? 'ŠIANDIEN' : n === 1 ? 'RYTOJ' : n === -1 ? 'VAKAR' : DAY_WORDS[weekday(ctx.date)];
   return `<div class="nav-head day-nav">
     <button class="round" data-dayshift="-1" aria-label="Previous day">◀</button>
-    <b class="word">${label}</b>${n ? `<small>${dateWords(ctx.date)}</small>` : ''}
-    ${n ? '<button class="pill" data-dayshift="0">ŠIANDIEN</button>' : ''}
+    <b class="nav-label">${showWeekday(state) ? numBadge(ctx.date) : ''}<span class="word">${label}</span>
+      ${n && showDate(state) ? `<small>${dateWords(ctx.date)}</small>` : ''}</b>
+    ${n ? '<button class="round today-btn" data-dayshift="0" aria-label="Today">☀️</button>' : ''}
     <button class="round" data-dayshift="1" aria-label="Next day">▶</button>
   </div>`;
 }
@@ -61,7 +64,7 @@ function render() {
   else if (ui.tab === 'month') html = renderMonth(ctx, ui);
   else html = renderYear(ctx, ui);
   $('view').innerHTML = html;
-  $('view').dataset.tab = ui.tab;
+  $('view').dataset.view = ui.tab;
 }
 
 // ---------- details of one thing, big ----------
@@ -80,7 +83,9 @@ function showDetail(item) {
   }
   if (item.day) {
     const n = sleepsUntil(new Date(), item.day);
-    lines.push(`<p>${DAY_WORDS[weekday(item.day)].toLowerCase()}, ${dateWords(item.day)}</p>`);
+    // Within a week the weekday says it all; further away the date helps the grown-ups.
+    const withDate = showDate(state) || Math.abs(n) > 6;
+    lines.push(`<p class="when">${showWeekday(state) ? numBadge(item.day) : ''}${DAY_WORDS[weekday(item.day)].toLowerCase()}${withDate ? `, ${dateWords(item.day)}` : ''}</p>`);
     if (n === 0) lines.push('<p class="word">ŠIANDIEN!</p>');
     else if (n === 1) lines.push('<p class="word">RYTOJ!</p>');
     else if (n > 1) lines.push(`<p>dar ${nights(n)}</p><p class="sleeps">${'🌙'.repeat(Math.min(n, 31))}${n > 31 ? '…' : ''}</p>`);
@@ -111,10 +116,16 @@ $('detail').addEventListener('click', (e) => { if (e.target === $('detail')) $('
 // ---------- taps ----------
 
 $('view').addEventListener('click', (e) => {
-  const t = e.target.closest('[data-d],[data-dayshift],[data-week],[data-weekday],[data-month],[data-monthday],[data-year],[data-yearmonth],[data-openday]');
+  const t = e.target.closest('[data-d],[data-countdown],[data-dayshift],[data-week],[data-weekday],[data-month],[data-monthday],[data-year],[data-yearmonth],[data-yearopen],[data-openday]');
   if (!t) return;
   const d = t.dataset;
   if (d.d !== undefined) return void showDetail(tagged[Number(d.d)]);
+  if (d.countdown !== undefined) {
+    const ctx = context();
+    const next = ctx.nn.next;
+    return void openCountdown(next && { word: next.item.word, icon: next.item.icon, color: next.item.color,
+      at: startOfDay(ctx.now).getTime() + next.start * 60000 });
+  }
   if (d.dayshift !== undefined) ui.dayShift = d.dayshift === '0' ? 0 : ui.dayShift + Number(d.dayshift);
   if (d.week !== undefined) { ui.weekShift = d.week === '0' ? 0 : ui.weekShift + Number(d.week); ui.weekDay = null; }
   if (d.weekday !== undefined) {
@@ -127,12 +138,16 @@ $('view').addEventListener('click', (e) => {
     const day = new Date(now.getFullYear(), now.getMonth() + ui.monthShift, Number(d.monthday));
     ui.monthDay = ui.monthDay && sameDay(ui.monthDay, day) ? null : day;
   }
-  if (d.year !== undefined) ui.yearShift = d.year === '0' ? 0 : ui.yearShift + Number(d.year);
-  if (d.yearmonth !== undefined) {
-    const now = new Date();
-    ui.monthShift = (now.getFullYear() + ui.yearShift - now.getFullYear()) * 12 + Number(d.yearmonth) - now.getMonth();
+  if (d.year !== undefined) { ui.yearShift = d.year === '0' ? 0 : ui.yearShift + Number(d.year); ui.yearMonth = null; }
+  // A month on the ring: the first tap shows its name and things, the second opens it.
+  const shownMonth = ui.yearMonth ?? (ui.yearShift === 0 ? new Date().getMonth() : 0);
+  const openMonth = d.yearopen ?? (d.yearmonth !== undefined && Number(d.yearmonth) === shownMonth ? d.yearmonth : undefined);
+  if (openMonth !== undefined) {
+    ui.monthShift = ui.yearShift * 12 + Number(openMonth) - new Date().getMonth();
     ui.monthDay = null;
     ui.tab = 'month';
+  } else if (d.yearmonth !== undefined) {
+    ui.yearMonth = Number(d.yearmonth);
   }
   if (d.openday !== undefined) {
     ui.dayShift = sleepsUntil(new Date(), new Date(d.openday));
@@ -146,7 +161,7 @@ $('tabs').addEventListener('click', (e) => {
   if (!b) return;
   if (ui.tab === b.dataset.tab) {
     // Tapping the open tab again goes back to today.
-    Object.assign(ui, { dayShift: 0, weekShift: 0, weekDay: null, monthShift: 0, monthDay: null, yearShift: 0 });
+    Object.assign(ui, { dayShift: 0, weekShift: 0, weekDay: null, monthShift: 0, monthDay: null, yearShift: 0, yearMonth: null });
   }
   ui.tab = b.dataset.tab;
   keepUi();

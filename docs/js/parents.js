@@ -1,8 +1,8 @@
 // Parents' corner: weekly activities, dated events, kids, holidays, the day dial's look, backup.
 
-import { DAY_SHORT, HOLIDAYS, addDays, fromIso, holidayOn, iso, nowMin, onWeekView, startOfDay, toMin } from './calendar.js';
+import { DAY_SHORT, HOLIDAYS, addDays, eventOnYear, fromIso, holidayLevel, iso, nowMin, onWeekView, startOfDay, toMin } from './calendar.js';
 import { DAY_STYLES, dial, nowAndNext } from './day.js';
-import { EMOJI, WORDS, shrinkPhoto } from './pictures.js';
+import { EMOJI, shrinkPhoto } from './pictures.js';
 import { AVATARS, COLORS, newId, resetAll } from './store.js';
 import { $, ask, esc, icon, toast } from './util.js';
 import { dateWords } from './week.js';
@@ -52,7 +52,7 @@ function eventRows() {
     const when = `${dateWords(fromIso(e.date))}${e.endDate && e.endDate > e.date ? ` – ${dateWords(fromIso(e.endDate))}` : ''}`;
     return `<button class="row${past ? ' past' : ''}" data-edit="event" data-id="${e.id}">
       ${icon(e.icon)}<span class="about"><b>${esc(e.word)}</b>
-      <small>${when}${e.yearly ? ' · every year' : ''}${e.start ? ` · ${e.start}` : ''}${past ? ' · past' : ''}</small></span>
+      <small>${when}${e.yearly ? ' · every year' : ''}${e.start ? ` · ${e.start}` : ''}${eventOnYear(e) ? ' · 🌍' : ''}${past ? ' · past' : ''}</small></span>
       <span class="who">${whoText(e.kids)}</span><span class="swatch" style="background:${e.color}"></span>
     </button>`;
   }).join('') || '<p class="quiet">Nothing yet.</p>';
@@ -77,12 +77,15 @@ function styleChoices() {
       ${dial(s.id, ctx)}<b>${s.name}</b><small>${s.note}</small></button>`).join('');
 }
 
+const LEVELS = [['off', 'Off'], ['month', 'Month'], ['year', 'Month + 🌍']];
+
 function holidayRows() {
   const year = new Date().getFullYear();
   return HOLIDAYS.map((h) => {
     const d = h.on(year) < startOfDay(new Date()) ? h.on(year + 1) : h.on(year);
-    return `<label class="setting toggle">${icon(h.icon)}<span class="about"><b>${h.word}</b><small>${dateWords(d)}</small></span>
-      <input type="checkbox" data-holiday="${h.id}" ${holidayOn(state, h) ? 'checked' : ''}></label>`;
+    const level = holidayLevel(state, h);
+    return `<div class="setting holiday">${icon(h.icon)}<span class="about"><b>${h.word}</b><small>${dateWords(d)}</small></span>
+      <span class="seg3">${LEVELS.map(([v, label]) => `<button class="${level === v ? 'on' : ''}" data-holiday="${h.id}" data-level="${v}">${label}</button>`).join('')}</span></div>`;
   }).join('');
 }
 
@@ -101,15 +104,17 @@ function render() {
 
     <section class="panel">
       <h2>Dates</h2>
-      <p class="note">Theatre, a trip, a grandma's birthday, holidays away. They show on the week, month and year.
-        Give a time to put it on the day dial too.</p>
+      <p class="note">Theatre, a trip, a grandma's birthday, holidays away. They show on the week and month;
+        the ones marked 🌍 also on the year ring. Give a time to put one on the day dial too.</p>
       <div class="rows">${eventRows()}</div>
       <button class="pill strong add" data-new="event">+ Add</button>
     </section>
 
     <section class="panel">
-      <h2>Day dial look</h2>
+      <h2>Day dial</h2>
       <div class="styles">${styleChoices()}</div>
+      <div class="setting"><span class="about">Number of a day<small>Weekday: Thursday is 4. Date: the 3rd of December.</small></span>
+        <span class="seg3">${[['weekday', 'Weekday'], ['date', 'Date'], ['both', 'Both']].map(([v, label]) => `<button class="${s.numbers === v ? 'on' : ''}" data-numbers="${v}">${label}</button>`).join('')}</span></div>
       <label class="setting">Getting up <input type="time" value="${s.wake}" data-setting="wake"></label>
       <label class="setting">Bedtime <input type="time" value="${s.sleep}" data-setting="sleep"></label>
       <label class="setting">Say "coming soon" this many minutes before
@@ -125,6 +130,7 @@ function render() {
 
     <section class="panel">
       <h2>Holidays</h2>
+      <p class="note">Show each one on the month only, or on the year ring (🌍) too. Fewer on the ring keeps it easy to read.</p>
       ${holidayRows()}
     </section>
 
@@ -168,6 +174,7 @@ function renderEditor() {
       <div class="field two"><label>Date<input type="date" value="${item.date}" data-f="date" required></label>
         <label>Last day <small>(if longer)</small><input type="date" value="${item.endDate}" data-f="endDate"></label></div>
       <label class="field check"><input type="checkbox" data-f="yearly" ${item.yearly ? 'checked' : ''}> Every year (a birthday, a name day)</label>
+      <label class="field check"><input type="checkbox" data-f="onYear" ${eventOnYear(item) ? 'checked' : ''}> Show on the year ring too 🌍</label>
       <div class="field two"><label>From <small>(optional)</small><input type="time" value="${item.start}" data-f="start"></label>
         <label>To<input type="time" value="${item.end}" data-f="end"></label></div>`;
 
@@ -175,10 +182,9 @@ function renderEditor() {
     <div class="edit-top">
       <span class="preview" style="--c:${item.color}">${icon(item.icon, 'big')}</span>
       <label class="wordlab">Word <small>(capitals, Lithuanian)</small>
-        <input type="text" value="${esc(item.word)}" data-f="word" list="words" maxlength="24"
+        <input type="text" value="${esc(item.word)}" data-f="word" maxlength="24"
           autocapitalize="characters" placeholder="FUTBOLAS" required></label>
     </div>
-    <datalist id="words">${WORDS.map((w) => `<option value="${w}">`).join('')}</datalist>
 
     <div class="field"><span class="lab">Picture</span>
       <div class="groups">${EMOJI.map((g, i) => `<button type="button" class="grp${i === emojiGroup ? ' on' : ''}" data-group="${i}" aria-label="${g.name}">${g.icon}</button>`).join('')}</div>
@@ -266,6 +272,10 @@ function bind() {
       kid.avatar = AVATARS[next];
       return void commit();
     }
+    const hol = t.closest('[data-holiday]');
+    if (hol) { state.settings.holidays[hol.dataset.holiday] = hol.dataset.level; return void commit(); }
+    const num = t.closest('[data-numbers]');
+    if (num) { state.settings.numbers = num.dataset.numbers; return void commit(); }
     if (t.closest('[data-export]')) return void exportBackup();
     if (t.closest('[data-reset]')) {
       ask('Delete everything and start again with the examples?', 'Delete everything')
@@ -283,7 +293,6 @@ function bind() {
     }
     if (d.kidname !== undefined) { state.settings.kids[d.kidname].name = t.value.trim() || `Kid ${Number(d.kidname) + 1}`; api.save(); }
     if (d.kidbday !== undefined) { state.settings.kids[d.kidbday].birthday = t.value; api.save(); }
-    if (d.holiday) { state.settings.holidays[d.holiday] = t.checked; api.save(); }
     if (d.import !== undefined && t.files[0]) importBackup(t.files[0]);
   });
 

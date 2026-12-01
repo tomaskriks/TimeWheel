@@ -65,13 +65,26 @@ h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
   display: flex; align-items: center; gap: 8px; max-width: 980px; width: 100%; margin: 0 auto;
   padding: calc(8px + env(safe-area-inset-top)) 12px 6px;
 }
-.today { flex: 1; min-width: 0; display: grid; }
-.today .word { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.today-words { min-width: 0; display: grid; }
+.today .word { font-size: clamp(15px, 4.4vw, 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .today small { color: var(--soft); font-weight: 700; }
+.today small:empty { display: none; }
 
-.kid-pick { display: flex; gap: 6px; }
+/* The weekday as a number, each with its own rainbow colour: Monday 1 red ... Sunday 7 pink. */
+.numbadge {
+  display: inline-grid; place-items: center; flex: none; width: 1.7em; height: 1.7em; border-radius: 50%;
+  background: var(--n); color: #fff; font-weight: 900; font-size: 18px; line-height: 1;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .15);
+}
+.numbadge.n1 { --n: #FF5D5D; } .numbadge.n2 { --n: #FF9F1C; } .numbadge.n3 { --n: #E8B500; } .numbadge.n4 { --n: #2BB673; }
+.numbadge.n5 { --n: #2AA9E0; } .numbadge.n6 { --n: #9B5DE5; } .numbadge.n7 { --n: #F15BB5; }
+.today .numbadge { font-size: 22px; }
+
+.kid-pick { display: flex; gap: 4px; }
+.top .round.quiet { width: 32px; }
 .face {
-  width: 42px; height: 42px; border-radius: 50%; font-size: 24px; line-height: 1;
+  width: clamp(34px, 10vw, 42px); height: clamp(34px, 10vw, 42px); border-radius: 50%; font-size: 24px; line-height: 1;
   background: var(--card); border: 4px solid var(--kid); transition: transform .15s, opacity .15s;
 }
 .face.k0 { --kid: var(--kid0); } .face.k1 { --kid: var(--kid1); } .face.k2 { --kid: var(--kid2); }
@@ -93,8 +106,13 @@ h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
 .tabs .word { font-size: 12px; }
 .tabs button.on { background: var(--sun); }
 
-.nav-head { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 10px; }
-.nav-head > b { flex: 1; text-align: center; font-size: 18px; }
+.nav-head { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 0 10px; min-width: 0; }
+.nav-head > b { flex: 1; min-width: 0; text-align: center; font-size: clamp(14px, 4.6vw, 18px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-label { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.nav-label .word { overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; font-size: clamp(13px, 4vw, 18px); }
+.nav-label .numbadge { font-size: 16px; }
+.wk-label { display: grid; line-height: 1.15; }
+.today-btn { background: var(--sun); font-size: 22px; }
 .nav-head small { color: var(--soft); font-weight: 700; white-space: nowrap; }
 
 /* ---------- round dials ---------- */
@@ -107,12 +125,16 @@ h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
 .dial .clocknum { font-size: 30px; font-weight: 900; fill: var(--ink); }
 .dial .timernum { font-size: 17px; font-weight: 900; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; }
 .dial .hubword { font-size: 24px; font-weight: 900; fill: var(--ink); }
-.dial .hubword.big { font-size: 44px; }
+.dial .hubword.big { font-size: 64px; }
+.dial .hubmonth { font-size: 15px; font-weight: 900; fill: var(--ink); letter-spacing: .04em; }
+.dial .clocknum { font-size: 20px; }
 .dial .monthlbl { font-size: 15px; font-weight: 900; fill: var(--ink); letter-spacing: .03em; }
 
 /* ---------- day ---------- */
 
-.day { display: grid; gap: 12px; }
+.day, .month, .year, .week { min-width: 0; }
+.day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.day .side, .month .side, .year .side { min-width: 0; }
 .dial-wrap { width: min(100%, 440px, calc(100dvh - 330px)); min-width: 250px; margin: 0 auto; }
 .day .side { display: grid; gap: 10px; align-content: start; }
 .day-nav { padding: 0; }
@@ -130,6 +152,7 @@ h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
   background: var(--card); border-radius: var(--radius); border-left: 10px solid var(--c);
   box-shadow: 0 3px 0 rgba(43, 36, 64, .12);
 }
+.timer-hint { position: absolute; right: 12px; bottom: 8px; font-size: 22px; }
 .card .tag {
   position: absolute; top: -9px; right: 14px; padding: 1px 10px; border-radius: 10px;
   background: var(--ink); color: #fff; font-size: 12px; font-weight: 900; letter-spacing: .08em;
@@ -167,6 +190,8 @@ h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
 .wd-head { display: grid; justify-items: center; line-height: 1.05; }
 .wd-head b { font-size: 14px; font-weight: 900; letter-spacing: .04em; }
 .wd-head .dn { font-size: 20px; font-weight: 900; }
+.wd-head .numbadge { font-size: 15px; margin-top: 3px; }
+.wd-head .dsmall { font-size: 11px; font-weight: 800; color: var(--soft); }
 .here { font-size: 20px; line-height: 1; }
 .here.done { color: var(--go); font-weight: 900; }
 .moons { font-size: 9px; line-height: 1.1; text-align: center; max-width: 100%; word-break: break-all; min-height: 10px; }
@@ -199,7 +224,12 @@ h2 { font-size: 17px; margin: 0 0 8px; font-weight: 800; }
 
 /* ---------- month ---------- */
 
-.month { display: grid; gap: 14px; }
+.month { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.year { grid-template-columns: minmax(0, 1fr); }
+.month-name { display: flex; align-items: center; gap: 8px; }
+.month-name .word { flex: 1; font-size: 24px; }
+.srow.past { opacity: .5; }
+.detail-body .when { display: flex; align-items: center; gap: 8px; }
 .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .mh { text-align: center; font-size: 13px; font-weight: 900; color: var(--soft); padding-bottom: 2px; }
 .mh.weekend { color: #3E8B2A; }
@@ -283,7 +313,11 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; font-weight: 700; }
 .setting .about { flex: 1; display: grid; }
-.setting.toggle { border-top: 1px solid #F1ECE0; cursor: pointer; }
+.setting.holiday { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; border-top: 1px solid #F1ECE0; }
+.setting.holiday .seg3 { grid-column: 2; justify-self: start; }
+.seg3 { display: flex; flex: none; padding: 3px; gap: 2px; border-radius: 22px; background: var(--bg); }
+.seg3 button { min-height: 36px; padding: 0 10px; border-radius: 18px; font-weight: 800; font-size: 13px; color: var(--soft); }
+.seg3 button.on { background: var(--ink); color: #fff; }
 .kid-setting input[type="text"] { flex: 1; }
 .kid-setting .round:first-child { background: var(--bg); box-shadow: 0 0 0 3px var(--kid); }
 .kid-setting.k0 { --kid: var(--kid0); } .kid-setting.k1 { --kid: var(--kid1); } .kid-setting.k2 { --kid: var(--kid2); }
@@ -295,7 +329,6 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .styles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px; }
-@media (min-width: 640px) { .styles { grid-template-columns: repeat(4, 1fr); } }
 .style-pick { display: grid; gap: 4px; justify-items: center; align-content: start; padding: 10px; border-radius: 18px; background: var(--bg); text-align: center; }
 .style-pick .dial { width: 100%; pointer-events: none; }
 .style-pick small { color: var(--soft); font-size: 12px; font-weight: 600; line-height: 1.25; }
@@ -340,6 +373,30 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 .ask-body { padding: 20px 16px 0; background: var(--card); border-radius: 24px; font-weight: 700; font-size: 17px; }
 .ask-body p { margin: 0 0 4px; }
 .ask-body .edit-buttons { position: static; margin: 0 -16px; border-radius: 0 0 24px 24px; }
+
+/* ---------- countdown ---------- */
+
+.countdown { max-width: none; width: 100vw; height: 100dvh; max-height: none; margin: 0; }
+.countdown::backdrop { background: var(--bg); }
+.cd-body {
+  position: relative; height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); background: var(--bg);
+}
+.cd-body .close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+.cd-dial { width: min(92vw, 62dvh, 520px); }
+.cd-dial.done { animation: nudge 1s infinite; }
+.cd-side { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.cd-side h2 { font-size: 30px; margin: 0; }
+.cd-left { margin: 0; font-size: 22px; font-weight: 800; color: var(--soft); }
+.cd-left b { color: var(--ink); font-size: 34px; }
+.cd-left .word { font-size: 44px; color: var(--c); }
+.cd-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.cd-presets .pill { min-height: 40px; padding: 0 12px; }
+.cd-presets .pill.on { background: var(--ink); color: #fff; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .cd-body { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .cd-dial { width: calc(100dvh - 40px); }
+}
 
 /* ---------- toast ---------- */
 
@@ -396,3 +453,5 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+.setting:has(.seg3) { flex-wrap: wrap; }

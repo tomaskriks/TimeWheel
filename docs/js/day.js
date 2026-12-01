@@ -1,15 +1,14 @@
-// The day view: one round dial (four looks to choose from) plus "now" and "next" cards.
+// The day view: one round dial (two looks to choose from) plus "now" and "next" cards.
+// Tapping the next thing opens a big countdown (see countdown.js).
 
-import { addDays, dayPieces, duration, eventsOn, hhmm, nowMin, toMin } from './calendar.js';
+import { addDays, dayPieces, duration, eventsOn, hhmm, toMin, weekdayNumber } from './calendar.js';
 import { arc, esc, icon, iconTracks, polar, svgIcon } from './util.js';
 
 const C = 200;   // every dial is drawn in a 400 x 400 box
 
 export const DAY_STYLES = [
-  { id: 'sun', name: 'Sun & moon', note: 'Whole 24 hours. Day is light, night is dark, the sun walks round.' },
-  { id: 'clock', name: 'Real clock', note: 'A 12-hour clock face: the next 12 hours are coloured in. Good for learning the clock.' },
-  { id: 'pie', name: 'Day pie', note: 'Only the awake hours, from getting up to bedtime. The pie gets eaten as the day goes.' },
-  { id: 'timer', name: 'Countdown', note: 'Like a Time Timer: the coloured part shrinks until the next thing starts.' },
+  { id: 'sun', name: 'Sun & moon', note: 'Noon at the top, midnight at the bottom. Day is light, night is dark, the sun walks round.' },
+  { id: 'clock24', name: '24-hour clock', note: 'A clock face with 1 to 24, 24 at the top, and one hand. Good for learning the time.' },
 ];
 
 // The thing happening now and the next thing to come (tomorrow's first if today is done).
@@ -27,24 +26,6 @@ export function nowAndNext(state, date, kid, nm) {
     if (tomorrow) next = { ...tomorrow, start: tomorrow.start + 1440, end: tomorrow.end + 1440 };
   }
   return { pieces, current, next };
-}
-
-// Pieces of today and tomorrow cut to a window of minutes (the window may run past midnight).
-function windowPieces(state, date, kid, from, to) {
-  const all = [
-    ...dayPieces(state, date, kid),
-    ...dayPieces(state, addDays(date, 1), kid).map((p) => ({ ...p, start: p.start + 1440, end: p.end + 1440 })),
-  ];
-  const cut = all
-    .map((p) => ({ ...p, start: Math.max(p.start, from), end: Math.min(p.end, to) }))
-    .filter((p) => p.end - p.start >= 1);
-  // Sleep before and after midnight is one piece here.
-  const merged = [];
-  for (const p of cut) {
-    const twin = merged.find((m) => m.item === p.item && m.end === p.start);
-    if (twin) twin.end = p.end; else merged.push(p);
-  }
-  return merged;
 }
 
 const tag = (ctx, piece) => `data-d="${ctx.tag({ ...piece.item, from: piece.from ?? piece.start, to: piece.to ?? piece.end })}"`;
@@ -108,107 +89,60 @@ function sunDial(ctx) {
   return svg(out);
 }
 
-// ---------- 2. Real clock: a 12-hour face, the coming 12 hours coloured in ----------
+// ---------- 2. 24-hour clock: a clock face with 1 to 24, 24 at the top ----------
 
-function clockDial(ctx) {
+function clock24Dial(ctx) {
   const { state, date, kid, nm } = ctx;
-  const from = nm ?? toMin(state.settings.wake);
-  const to = from + 720;
-  const ang = (m) => ((m % 720) / 720) * 360;
-  const pieces = windowPieces(state, date, kid, from, to).map((p) => ({ ...p, from: p.start % 1440, to: p.end % 1440 || 1440 }));
-  const out = [`<circle cx="${C}" cy="${C}" r="192" fill="#fff" stroke="#2B2440" stroke-width="6"/>`];
+  const ang = (m) => (m / 1440) * 360;
+  const wake = toMin(state.settings.wake);
+  const sleep = toMin(state.settings.sleep);
+  const pieces = dayPieces(state, date, kid).map((p) => ({ ...p, from: p.start, to: p.end }));
+  const out = [`<circle cx="${C}" cy="${C}" r="194" fill="#2E3166"/>`];
+  // The number ring is white while awake and dark at night.
+  out.push(`<path d="${arc(C, C, 146, 194, ang(wake), ang(sleep))}" fill="#fff"/>`);
   out.push(`<circle cx="${C}" cy="${C}" r="146" fill="#F6EEDA"/>`);
   for (const p of pieces) {
-    out.push(`<path d="${arc(C, C, 0, 146, ang(p.start) + 0.3, ang(p.end) - 0.3)}" fill="${p.item.color}" ${tag(ctx, p)} class="seg"/>`);
+    out.push(`<path d="${arc(C, C, 0, 146, ang(p.start) + 0.2, ang(p.end) - 0.2)}" fill="${p.item.color}" ${tag(ctx, p)} class="seg"/>`);
   }
   const mids = pieces.map((p) => ang((p.start + p.end) / 2));
-  // Sort by angle measured from the window start, so the coming thing gets the outer track first.
-  const rel = mids.map((m) => (m - ang(from) + 360) % 360);
-  const order = rel.map((m, i) => i).sort((a, b) => rel[a] - rel[b]);
-  const tracks = iconTracks(order.map((i) => rel[i]), [112, 66], [17, 30]);
+  const order = mids.map((m, i) => i).sort((a, b) => mids[a] - mids[b]);
+  const tracks = iconTracks(order.map((i) => mids[i]), [114, 70], [15, 26]);
   order.forEach((i, n) => {
     const r = tracks[n];
     if (!r) return;
     const [x, y] = polar(C, C, r, mids[i]);
-    out.push(`<g ${tag(ctx, pieces[i])} class="seg"><circle cx="${x}" cy="${y}" r="20" fill="#fff"/>${svgIcon(pieces[i].item.icon, x, y, 28)}</g>`);
+    out.push(`<g ${tag(ctx, pieces[i])} class="seg"><circle cx="${x}" cy="${y}" r="19" fill="#fff"/>${svgIcon(pieces[i].item.icon, x, y, 27)}</g>`);
   });
-  // Minute ticks and the 12 numbers.
-  for (let t = 0; t < 60; t++) {
-    const [x1, y1] = polar(C, C, 186, t * 6);
-    const [x2, y2] = polar(C, C, t % 5 ? 181 : 175, t * 6);
-    out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2B2440" stroke-width="${t % 5 ? 1.5 : 3.5}"/>`);
+  // Ticks every half hour, and the 24 hour numbers.
+  for (let t = 0; t < 48; t++) {
+    const m = t * 30;
+    const night = m < wake || m >= sleep;
+    const [x1, y1] = polar(C, C, 190, ang(m));
+    const [x2, y2] = polar(C, C, t % 2 ? 186 : 181, ang(m));
+    out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${night ? '#fff' : '#2B2440'}" stroke-width="${t % 2 ? 1.5 : 3}"/>`);
   }
-  for (let h = 1; h <= 12; h++) {
-    const [x, y] = polar(C, C, 161, h * 30);
-    out.push(`<text x="${x}" y="${y}" class="clocknum" text-anchor="middle" dominant-baseline="central">${h}</text>`);
+  for (let h = 1; h <= 24; h++) {
+    const [x, y] = polar(C, C, 164, ang(h * 60));
+    const night = (h * 60) % 1440 < wake || (h * 60) % 1440 >= sleep;
+    out.push(`<text x="${x}" y="${y}" class="clocknum" fill="${night ? '#fff' : '#2B2440'}" text-anchor="middle" dominant-baseline="central">${h}</text>`);
   }
   if (nm !== null) {
-    const now = ctx.now;
-    const hourAng = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
-    const minAng = (now.getMinutes() + now.getSeconds() / 60) * 6;
-    const [hx, hy] = polar(C, C, 92, hourAng);
-    const [mx, my] = polar(C, C, 142, minAng);
-    out.push(`<line x1="${C}" y1="${C}" x2="${hx}" y2="${hy}" stroke="#2B2440" stroke-width="13" stroke-linecap="round" pointer-events="none"/>`);
-    out.push(`<line x1="${C}" y1="${C}" x2="${mx}" y2="${my}" stroke="#2B2440" stroke-width="7" stroke-linecap="round" pointer-events="none"/>`);
-    out.push(`<circle cx="${C}" cy="${C}" r="11" fill="#FFB627" stroke="#2B2440" stroke-width="4"/>`);
-  } else {
-    out.push(`<circle cx="${C}" cy="${C}" r="8" fill="#2B2440"/>`);
+    if (nm > 0.5) out.push(`<path d="${arc(C, C, 0, 146, 0, ang(nm))}" fill="#fff" opacity=".55" pointer-events="none"/>`);
+    const [hx, hy] = polar(C, C, 150, ang(nm));
+    out.push(`<line x1="${C}" y1="${C}" x2="${hx}" y2="${hy}" stroke="#2B2440" stroke-width="9" stroke-linecap="round" pointer-events="none"/>`);
+    out.push(`<circle cx="${hx}" cy="${hy}" r="10" fill="#FFB627" stroke="#2B2440" stroke-width="4" pointer-events="none"/>`);
   }
+  out.push(hub(ctx, 40, true));
   return svg(out);
 }
 
-// ---------- 3. Day pie: only the awake hours, eaten as the day goes ----------
+// ---------- countdown: like a Time Timer, the colour shrinks until it is time ----------
 
-function pieDial(ctx) {
-  const { state, date, kid, nm } = ctx;
-  const wake = toMin(state.settings.wake);
-  let sleep = toMin(state.settings.sleep);
-  if (sleep <= wake) sleep += 1440;
-  const span = sleep - wake;
-  const ang = (m) => ((m - wake) / span) * 360;
-  const pieces = windowPieces(state, date, kid, wake, sleep).map((p) => ({ ...p, from: p.start % 1440, to: p.end % 1440 || 1440 }));
-  const out = [`<circle cx="${C}" cy="${C}" r="188" fill="#FFFBEF" stroke="#F3E2B3" stroke-width="4"/>`];
-  for (const p of pieces) {
-    out.push(`<path d="${arc(C, C, 0, 186, ang(p.start), ang(p.end))}" fill="${p.item.color}" stroke="#fff" stroke-width="3" ${tag(ctx, p)} class="seg"/>`);
-  }
-  const mids = pieces.map((p) => ang((p.start + p.end) / 2));
-  const tracks = iconTracks(mids, [140, 88], [12, 22]);
-  mids.forEach((m, i) => {
-    const r = tracks[i];
-    if (!r) return;
-    const [x, y] = polar(C, C, r, m);
-    const size = r > 120 ? 34 : 28;
-    out.push(`<g ${tag(ctx, pieces[i])} class="seg"><circle cx="${x}" cy="${y}" r="${size / 2 + 5}" fill="#fff" opacity=".9"/>${svgIcon(pieces[i].item.icon, x, y, size)}</g>`);
-  });
-  // Getting up and bedtime meet at the top.
-  out.push(`<line x1="${C}" y1="${C}" x2="${C}" y2="6" stroke="#2B2440" stroke-width="3" stroke-dasharray="6 6"/>`);
-  if (nm !== null) {
-    const m = nm < wake && nm + 1440 < sleep ? nm + 1440 : nm;
-    if (m > wake) {
-      const done = Math.min(m, sleep);
-      out.push(`<path d="${arc(C, C, 0, 190, 0, ang(done))}" fill="#FFF4D6" opacity=".82" pointer-events="none"/>`);
-      if (m < sleep) {
-        const [hx, hy] = polar(C, C, 186, ang(m));
-        out.push(`<line x1="${C}" y1="${C}" x2="${hx}" y2="${hy}" stroke="#2B2440" stroke-width="7" stroke-linecap="round" pointer-events="none"/>`);
-        out.push(`<circle cx="${hx}" cy="${hy}" r="9" fill="#2B2440" pointer-events="none"/>`);
-      }
-    }
-  }
-  out.push(hub(ctx, 44));
-  return svg(out);
-}
-
-// ---------- 4. Countdown: like a Time Timer, the colour shrinks until the next thing ----------
-
-function timerDial(ctx) {
-  const { nm } = ctx;
-  if (nm === null) return pieDial(ctx);   // a countdown only makes sense for today
-  const { next } = ctx.nn;
-  const left = next ? next.start - nm : 0;
+export function timerFace(left, color, pic) {
   const out = [`<circle cx="${C}" cy="${C}" r="192" fill="#fff" stroke="#2B2440" stroke-width="6"/>`];
-  if (next) {
+  if (left > 0) {
     const deg = Math.min(left, 60) * 6;
-    out.push(`<path d="${arc(C, C, 0, 160, 360 - deg, 360)}" fill="${next.item.color}" ${tag(ctx, next)} class="seg"/>`);
+    out.push(`<path d="${arc(C, C, 0, 160, 360 - deg, 360)}" fill="${color}"/>`);
   }
   for (let t = 0; t < 60; t++) {
     const [x1, y1] = polar(C, C, 186, -t * 6);
@@ -219,27 +153,31 @@ function timerDial(ctx) {
     const [x, y] = polar(C, C, 148, -t * 6);
     out.push(`<text x="${x}" y="${y}" class="timernum" text-anchor="middle" dominant-baseline="central">${t}</text>`);
   }
-  out.push(`<circle cx="${C}" cy="${C}" r="70" fill="#fff" stroke="#2B2440" stroke-width="4"/>`);
-  if (next) {
-    out.push(`<g ${tag(ctx, next)} class="seg">${svgIcon(next.item.icon, C, C - 6, 74)}</g>`);
-    out.push(`<text x="${C}" y="${C + 50}" class="hubword" text-anchor="middle">${esc(left > 60 ? `${Math.round(left / 60)} val.` : `${Math.ceil(left)} min`)}</text>`);
-  }
+  out.push(`<circle cx="${C}" cy="${C}" r="66" fill="#fff" stroke="#2B2440" stroke-width="4"/>`);
+  out.push(svgIcon(pic, C, C, 80));
   return svg(out);
 }
 
-// The middle of a dial shows what is happening now.
-function hub(ctx, r) {
+// The middle of a dial shows what is happening now (or the time, or the day's number).
+function hub(ctx, r, showTime = false) {
   const current = ctx.nn && ctx.nn.current;
   const out = [`<circle cx="${C}" cy="${C}" r="${r}" fill="#fff" stroke="#2B2440" stroke-width="4"/>`];
-  if (current) out.push(`<g ${tag(ctx, current)} class="seg">${svgIcon(current.item.icon, C, C, r * 1.25)}</g>`);
-  else if (ctx.nm !== null) out.push(`<text x="${C}" y="${C}" class="hubword" text-anchor="middle" dominant-baseline="central">${hhmm(Math.floor(ctx.nm))}</text>`);
-  else out.push(`<text x="${C}" y="${C}" class="hubword big" text-anchor="middle" dominant-baseline="central">${ctx.date.getDate()}</text>`);
+  if (ctx.nm !== null && showTime) {
+    out.push(`<text x="${C}" y="${C}" class="hubword" text-anchor="middle" dominant-baseline="central">${hhmm(Math.floor(ctx.nm))}</text>`);
+  } else if (current) {
+    out.push(`<g ${tag(ctx, current)} class="seg">${svgIcon(current.item.icon, C, C, r * 1.25)}</g>`);
+  } else if (ctx.nm !== null) {
+    out.push(`<text x="${C}" y="${C}" class="hubword" text-anchor="middle" dominant-baseline="central">${hhmm(Math.floor(ctx.nm))}</text>`);
+  } else {
+    const n = ctx.state.settings.numbers === 'date' ? ctx.date.getDate() : weekdayNumber(ctx.date);
+    out.push(`<text x="${C}" y="${C + 2}" class="hubword big" text-anchor="middle" dominant-baseline="central">${n}</text>`);
+  }
   return out.join('');
 }
 
 const svg = (parts) => `<svg viewBox="0 0 400 400" class="dial" role="img">${parts.join('')}</svg>`;
 
-const DIALS = { sun: sunDial, clock: clockDial, pie: pieDial, timer: timerDial };
+const DIALS = { sun: sunDial, clock24: clock24Dial };
 
 export function dial(style, ctx) {
   return (DIALS[style] || sunDial)(ctx);
@@ -273,7 +211,8 @@ function nextCard(ctx) {
   const left = next.start - ctx.nm;
   const soon = left <= ctx.state.settings.soon;
   const tomorrow = next.start >= 1440;
-  return `<button class="card next${soon ? ' soon' : ''}" ${tag(ctx, next)} style="--c:${next.item.color}">
+  return `<button class="card next${soon ? ' soon' : ''}" data-countdown style="--c:${next.item.color}">
+    <span class="timer-hint" aria-hidden="true">⏳</span>
     <span class="tag">${soon ? 'NETRUKUS!' : tomorrow ? 'RYTOJ' : 'PASKUI'}</span>
     ${icon(next.item.icon, 'big')}
     <span class="txt"><b class="word">${esc(next.item.word)}</b>

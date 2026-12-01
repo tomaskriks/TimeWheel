@@ -24,23 +24,25 @@ Tap anything to see it big, with its time and how long it lasts.
 
 - **⏰ DIENA (day):** a round dial. Below it, **DABAR** (now) with a bar that fills up, and the next thing with
   one dot per 5 minutes. A few minutes before it starts, it wobbles and says **NETRUKUS!** (soon).
-  Four looks to choose from:
-
-  <img src="screenshots/day-looks.jpg" alt="The four day dials: sun and moon, real clock, day pie, countdown">
+  Two looks to choose from:
 
   | Look | What it shows |
   |---|---|
   | **Sun & moon** | All 24 hours, noon at the top and midnight at the bottom. Day is light, night is dark with stars, and a sun (or moon) walks round. |
-  | **Real clock** | A normal 12-hour clock face with hands, with the next 12 hours coloured in. Good for learning the clock. |
-  | **Day pie** | Only the awake hours, from getting up to bedtime. The pie gets eaten as the day goes. |
-  | **Countdown** | Like a Time Timer: the coloured part shrinks until the next thing starts. |
+  | **24-hour clock** | A clock face with 1 to 24, 24 at the top, and one hand. The night hours are dark. Good for learning the time. |
 
-- **📅 SAVAITĖ (week):** seven days in a row. Today is big and yellow, the weekend is green, past days get a ✓,
-  and coming days show one 🌙 per night to sleep. Tap a day to see its things big.
+  <img src="screenshots/5-clock24.jpg" width="200" alt="The 24-hour clock"> <img src="screenshots/6-countdown.jpg" width="200" alt="The countdown">
+
+- **⏳ Countdown:** tap the next thing to open a big Time Timer: a coloured slice shrinks until it starts.
+  There are also plain 5, 10, 15, 20 and 30 minute timers. At the end it says **LAIKAS!** with a little chime.
+- **📅 SAVAITĖ (week):** seven days in a row, numbered 1 to 7 in rainbow colours (Thursday is a green 4).
+  Today is big and yellow, the weekend is green, past days get a ✓, and coming days show one 🌙 per night to sleep.
+  Tap a day to see its things big.
 - **🗓️ MĖNUO (month):** a calendar page, Monday first, with holidays, birthdays and trips marked, and
   **NETRUKUS**: what is coming and in how many nights.
-- **🌍 METAI (year):** a ring of months coloured by season, with holidays, birthdays (with the kid's face) and
-  trips around it, and a hand at today. Tap a month to open it.
+- **🌍 METAI (year):** a ring of months coloured by season, with the big things around it (birthdays with the
+  kid's face, trips, the main holidays) and a hand at today. Tap a month to see its full name in the middle and its
+  things below; tap it again to open it.
 - **Kid faces at the top:** tap a face to see only that kid's things (football is only for the oldest).
   Tap it again for everyone.
 
@@ -50,13 +52,15 @@ Hold the ⚙ gear (little fingers won't find it by accident). There you can:
 
 - add **weekly things** (FUTBOLAS on Mondays 17:30–18:30, for one kid) and choose which also show on the week,
 - add **dates**: one day (TEATRAS), several days (ATOSTOGOS) or every year (grandma's birthday),
-  with an optional time to put them on the day dial too,
+  with an optional time to put them on the day dial too, and whether they also go on the year ring
+  (by default only trips and yearly ones do, so the ring stays readable),
 - choose each thing's **picture**: from about 300 emoji in groups, or a photo taken or picked on the phone,
   plus a colour,
 - set the **kids**: names, faces and birthdays,
-- switch the built-in **Lithuanian holidays** on or off (Kalėdos, Velykos, Užgavėnės, Joninės and more;
-  Easter-based ones are worked out for every year),
+- set each built-in **Lithuanian holiday** to off, month only, or month and year ring (Kalėdos, Velykos,
+  Užgavėnės, Joninės and more; Easter-based ones are worked out for every year),
 - pick the **day dial look**, getting-up and bed times, and when "soon" starts,
+- choose what a day's **number** is: the weekday (Thursday is 4), the date, or both,
 - **save a backup** file and load it on another phone.
 
 **Private by design:** no account, no tracking, no internet needed. Everything is saved only on the phone.
@@ -71,10 +75,11 @@ after the first visit it opens without internet, and everything is saved on the 
 | File | What it does |
 |---|---|
 | `docs/js/calendar.js` | Dates and words: weekly activities, events, birthdays, holidays, Easter |
-| `docs/js/day.js` | The four day dials and the now / next cards |
+| `docs/js/day.js` | The two day dials and the now / next cards |
+| `docs/js/countdown.js` | The big countdown timer |
 | `docs/js/week.js`, `month.js`, `year.js` | The other three views |
 | `docs/js/parents.js` | Parents' corner and the editor |
-| `docs/js/pictures.js` | Emoji groups, Lithuanian word suggestions, shrinking phone photos |
+| `docs/js/pictures.js` | Emoji groups and shrinking phone photos |
 | `docs/js/store.js` | Saving, loading and the starting examples |
 | `docs/sw.js` | Offline support |
 

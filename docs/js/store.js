@@ -25,7 +25,8 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 function defaults() {
   return {
     settings: {
-      dayStyle: 'sun',        // sun | clock | pie | timer
+      dayStyle: 'sun',        // sun | clock24
+      numbers: 'weekday',     // what number names a day: weekday (Thursday = 4) | date | both
       wake: '07:00',
       sleep: '21:00',
       soon: 15,               // minutes before a thing starts when it is shown as "coming soon"
@@ -68,6 +69,9 @@ export function load() {
   if (saved) {
     Object.assign(state, saved);
     state.settings = { ...defaults().settings, ...saved.settings };
+    // Looks that were tried and dropped.
+    if (state.settings.dayStyle === 'clock') state.settings.dayStyle = 'clock24';
+    if (!['sun', 'clock24'].includes(state.settings.dayStyle)) state.settings.dayStyle = 'sun';
   } else {
     save(state);   // keep the examples as they are, so they don't move about on the next visit
   }

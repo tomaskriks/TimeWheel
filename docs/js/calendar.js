@@ -61,29 +61,39 @@ const firstSunday = (year, month) => {
   return addDays(d, (7 - d.getDay()) % 7);
 };
 
-// Built-in holidays. Parents can switch each one off.
+// Built-in holidays. Each is off, on the month only, or on the month and the year ring;
+// `year: true` ones start on the year ring, `off: true` ones start switched off.
 export const HOLIDAYS = [
-  { id: 'newyear', word: 'NAUJIEJI METAI', icon: '🎆', color: '#4D7CFE', on: (y) => new Date(y, 0, 1) },
+  { id: 'newyear', year: true, word: 'NAUJIEJI METAI', icon: '🎆', color: '#4D7CFE', on: (y) => new Date(y, 0, 1) },
   { id: 'feb16', word: 'VASARIO 16', icon: '🇱🇹', color: '#2BB673', on: (y) => new Date(y, 1, 16) },
   { id: 'uzgavenes', word: 'UŽGAVĖNĖS', icon: '🥞', color: '#FF9F1C', on: (y) => addDays(easter(y), -47) },
   { id: 'mar11', word: 'KOVO 11', icon: '🇱🇹', color: '#2BB673', on: (y) => new Date(y, 2, 11) },
-  { id: 'easter', word: 'VELYKOS', icon: '🥚', color: '#F15BB5', on: (y) => easter(y) },
+  { id: 'easter', year: true, word: 'VELYKOS', icon: '🥚', color: '#F15BB5', on: (y) => easter(y) },
   { id: 'mother', word: 'MAMOS DIENA', icon: '💐', color: '#F15BB5', on: (y) => firstSunday(y, 4) },
   { id: 'father', word: 'TĖČIO DIENA', icon: '👔', color: '#2AA9E0', on: (y) => firstSunday(y, 5) },
-  { id: 'jonines', word: 'JONINĖS', icon: '🔥', color: '#FF9F1C', on: (y) => new Date(y, 5, 24) },
+  { id: 'jonines', year: true, word: 'JONINĖS', icon: '🔥', color: '#FF9F1C', on: (y) => new Date(y, 5, 24) },
   { id: 'jul6', word: 'KARALIAUS DIENA', icon: '👑', color: '#FFC93C', on: (y) => new Date(y, 6, 6) },
   { id: 'sep1', word: 'RUGSĖJO 1', icon: '🎒', color: '#A47148', on: (y) => new Date(y, 8, 1), off: true },
   { id: 'halloween', word: 'HELOVINAS', icon: '🎃', color: '#FF9F1C', on: (y) => new Date(y, 9, 31), off: true },
   { id: 'velines', word: 'VĖLINĖS', icon: '🕯️', color: '#7A7190', on: (y) => new Date(y, 10, 2) },
   { id: 'kucios', word: 'KŪČIOS', icon: '⭐', color: '#FFC93C', on: (y) => new Date(y, 11, 24) },
-  { id: 'christmas', word: 'KALĖDOS', icon: '🎄', color: '#2BB673', on: (y) => new Date(y, 11, 25) },
+  { id: 'christmas', year: true, word: 'KALĖDOS', icon: '🎄', color: '#2BB673', on: (y) => new Date(y, 11, 25) },
   { id: 'nye', word: 'NAUJŲJŲ IŠVAKARĖS', icon: '🎉', color: '#9B5DE5', on: (y) => new Date(y, 11, 31), off: true },
 ];
 
-export const holidayOn = (state, h) => {
+export function holidayLevel(state, h) {
   const saved = state.settings.holidays[h.id];
-  return saved === undefined ? !h.off : saved;
-};
+  if (saved === 'off' || saved === 'month' || saved === 'year') return saved;
+  if (saved === false) return 'off';
+  return h.off ? 'off' : h.year ? 'year' : 'month';
+}
+
+// Dates picked by parents go on the year ring when asked; by default only
+// things that repeat every year or last several days do, so the ring stays readable.
+export const eventOnYear = (e) => (e.onYear !== undefined ? e.onYear : Boolean(e.yearly || (e.endDate && e.endDate > e.date)));
+
+// The weekday as a number: Monday 1 ... Sunday 7.
+export const weekdayNumber = (d) => weekday(d) + 1;
 
 // Is this item for the chosen kid? Items with no kids are for everyone.
 const forKid = (item, kid) => kid === null || !item.kids || !item.kids.length || item.kids.includes(kid);
@@ -108,8 +118,9 @@ export function eventsOn(state, day, kid = null) {
   day = startOfDay(day);
   const list = [];
   for (const h of HOLIDAYS) {
-    if (holidayOn(state, h) && sameDay(h.on(day.getFullYear()), day)) {
-      list.push({ id: `h-${h.id}`, word: h.word, icon: h.icon, color: h.color, kind: 'holiday' });
+    const level = holidayLevel(state, h);
+    if (level !== 'off' && sameDay(h.on(day.getFullYear()), day)) {
+      list.push({ id: `h-${h.id}`, word: h.word, icon: h.icon, color: h.color, kind: 'holiday', onYear: level === 'year' });
     }
   }
   state.settings.kids.forEach((k, i) => {
@@ -117,11 +128,11 @@ export function eventsOn(state, day, kid = null) {
     const b = fromIso(k.birthday);
     if (b.getMonth() === day.getMonth() && b.getDate() === day.getDate() && day >= b) {
       list.push({ id: `b-${i}`, word: 'GIMTADIENIS', icon: '🎂', color: '#F15BB5', kind: 'birthday',
-        badge: k.avatar, kidIndex: i, age: day.getFullYear() - b.getFullYear() });
+        badge: k.avatar, kidIndex: i, age: day.getFullYear() - b.getFullYear(), onYear: true });
     }
   });
   for (const e of state.events) {
-    if (forKid(e, kid) && eventCovers(e, day)) list.push({ ...e, kind: 'event' });
+    if (forKid(e, kid) && eventCovers(e, day)) list.push({ ...e, kind: 'event', onYear: eventOnYear(e) });
   }
   return list;
 }
@@ -176,12 +187,12 @@ export function upcoming(state, from, count = 4, kid = null, days = 400) {
   return found;
 }
 
-// Every date thing in a year as ranges { item, from, to }, for the year ring.
+// Every date thing on the year ring in a year as ranges { item, from, to }, for the year ring.
 export function yearRanges(state, year, kid = null) {
   const open = new Map();
   const ranges = [];
   for (let day = new Date(year, 0, 1); day.getFullYear() === year; day = addDays(day, 1)) {
-    const today = eventsOn(state, day, kid);
+    const today = eventsOn(state, day, kid).filter((e) => e.onYear);
     const ids = new Set(today.map((e) => e.id));
     for (const [id, r] of open) if (!ids.has(id)) { ranges.push(r); open.delete(id); }
     for (const e of today) {
@@ -191,4 +202,18 @@ export function yearRanges(state, year, kid = null) {
   }
   ranges.push(...open.values());
   return ranges.sort((a, b) => a.from - b.from);
+}
+
+// The date things of one month, each once with its first day there.
+export function monthThings(state, year, month, kid = null) {
+  const seen = new Set();
+  const found = [];
+  for (let day = new Date(year, month, 1); day.getMonth() === month; day = addDays(day, 1)) {
+    for (const e of eventsOn(state, day, kid)) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      found.push({ ...e, day });
+    }
+  }
+  return found;
 }

@@ -1,11 +1,17 @@
 // The week view: seven days in a row, today big, the weekend green,
 // and the things that make each day special (football, theatre, a birthday).
 
-import { DAY_SHORT, DAY_WORDS, addDays, eventsOn, hhmm, mondayOf, nights, sameDay, sleepsUntil, toMin, weekActivities, weekday } from './calendar.js';
+import { DAY_SHORT, DAY_WORDS, addDays, eventsOn, hhmm, mondayOf, nights, sameDay, sleepsUntil, toMin, weekActivities, weekday, weekdayNumber } from './calendar.js';
 import { esc, icon } from './util.js';
 
 const GENITIVE = ['sausio', 'vasario', 'kovo', 'balandžio', 'gegužės', 'birželio', 'liepos', 'rugpjūčio', 'rugsėjo', 'spalio', 'lapkričio', 'gruodžio'];
 export const dateWords = (d) => `${GENITIVE[d.getMonth()]} ${d.getDate()}`;
+
+// Small kids count the days of the week (Thursday is 4) long before they care about dates.
+// Parents choose what a day's number is: the weekday, the date, or both.
+export const showWeekday = (state) => state.settings.numbers !== 'date';
+export const showDate = (state) => state.settings.numbers !== 'weekday';
+export const numBadge = (d) => `<span class="numbadge n${weekdayNumber(d)}">${weekdayNumber(d)}</span>`;
 
 // Events first (they are rarer and bigger), then the weekly activities, by time.
 function itemsOf(state, day, kid) {
@@ -32,7 +38,8 @@ export function renderWeek(ctx, ui) {
     const past = d < today && !isToday;
     const cls = ['wd', i >= 5 ? 'weekend' : '', isToday ? 'today' : '', past ? 'past' : '', sameDay(d, selected) ? 'sel' : ''].join(' ');
     return `<button class="${cls}" data-weekday="${i}">
-      <span class="wd-head"><b>${DAY_SHORT[i]}</b><span class="dn">${d.getDate()}</span></span>
+      <span class="wd-head"><b>${DAY_SHORT[i]}</b>${showWeekday(ctx.state) ? numBadge(d) : `<span class="dn">${d.getDate()}</span>`}
+        ${showWeekday(ctx.state) && showDate(ctx.state) ? `<small class="dsmall">${d.getDate()}</small>` : ''}</span>
       ${isToday ? '<span class="here">☀️</span>' : past ? '<span class="here done">✓</span>' : moons(sleepsUntil(today, d))}
       <span class="wd-items">${items.map((it) => `<span class="wi" style="--c:${it.color}">${icon(it.icon)}<span class="lbl">${esc(it.word)}</span>${it.badge ? `<span class="badge">${it.badge}</span>` : ''}</span>`).join('')}</span>
     </button>`;
@@ -42,7 +49,8 @@ export function renderWeek(ctx, ui) {
   const n = sleepsUntil(today, selected);
   const when = n === 0 ? 'ŠIANDIEN' : n === 1 ? 'RYTOJ' : n === -1 ? 'VAKAR' : n > 0 ? `dar ${nights(n)}` : '';
   const detail = `<div class="week-detail">
-    <div class="wdd-head"><b class="word">${DAY_WORDS[weekday(selected)]}</b><small>${dateWords(selected)}${when ? ` · ${when}` : ''}</small>
+    <div class="wdd-head">${showWeekday(ctx.state) ? numBadge(selected) : ''}<b class="word">${DAY_WORDS[weekday(selected)]}</b>
+      <small>${[showDate(ctx.state) ? dateWords(selected) : '', when].filter(Boolean).join(' · ')}</small>
       <button class="pill" data-openday="${selected.toISOString()}">⏰ DIENA</button></div>
     ${n > 0 ? `<div class="sleeps">${'🌙'.repeat(Math.min(n, 14))}</div>` : ''}
     <div class="wdd-items">${items.length ? items.map((it) => `<button class="witem" data-d="${ctx.tag({ ...it, day: selected })}" style="--c:${it.color}">
@@ -54,8 +62,9 @@ export function renderWeek(ctx, ui) {
   return `<section class="week">
     <div class="nav-head">
       <button class="round" data-week="-1" aria-label="Previous week">◀</button>
-      <b>${dateWords(days[0])} – ${dateWords(days[6])}</b>
-      ${ui.weekShift ? '<button class="pill" data-week="0">ŠIANDIEN</button>' : ''}
+      <b class="wk-label"><span class="word">${['PRAĖJUSI SAVAITĖ', 'ŠI SAVAITĖ', 'KITA SAVAITĖ'][ui.weekShift + 1] || 'SAVAITĖ'}</span>
+        ${showDate(ctx.state) || Math.abs(ui.weekShift) > 1 ? `<small>${dateWords(days[0])} – ${dateWords(days[6])}</small>` : ''}</b>
+      ${ui.weekShift ? '<button class="round today-btn" data-week="0" aria-label="This week">☀️</button>' : ''}
       <button class="round" data-week="1" aria-label="Next week">▶</button>
     </div>
     <div class="week-row">${cols}</div>
