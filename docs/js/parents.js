@@ -4,7 +4,7 @@ import { DAY_SHORT, HOLIDAYS, addDays, fromIso, holidayOn, iso, nowMin, onWeekVi
 import { DAY_STYLES, dial, nowAndNext } from './day.js';
 import { EMOJI, WORDS, shrinkPhoto } from './pictures.js';
 import { AVATARS, COLORS, newId, resetAll } from './store.js';
-import { $, esc, icon, toast } from './util.js';
+import { $, ask, esc, icon, toast } from './util.js';
 import { dateWords } from './week.js';
 
 let state;
@@ -268,7 +268,8 @@ function bind() {
     }
     if (t.closest('[data-export]')) return void exportBackup();
     if (t.closest('[data-reset]')) {
-      if (confirm('Delete everything and start again with the examples?')) { resetAll(); location.reload(); }
+      ask('Delete everything and start again with the examples?', 'Delete everything')
+        .then((yes) => { if (yes) { resetAll(); location.reload(); } });
     }
   });
 
@@ -296,9 +297,10 @@ function bind() {
     const d = b.dataset;
     if (d.save !== undefined) { e.preventDefault(); return void saveDraft(); }
     if (d.delete !== undefined) {
-      if (!confirm(`Delete ${draft.item.word || 'this'}?`)) return;
-      const list = draft.kind === 'activity' ? state.activities : state.events;
-      list.splice(list.findIndex((x) => x.id === draft.item.id), 1);
+      const { kind, item } = draft;
+      if (!await ask(`Delete ${item.word || 'this'}?`, 'Delete')) return;
+      const list = kind === 'activity' ? state.activities : state.events;
+      list.splice(list.findIndex((x) => x.id === item.id), 1);
       ed.close();
       draft = null;
       return void commit();
@@ -334,10 +336,10 @@ const toggle = (list, value) => {
   if (i >= 0) list.splice(i, 1); else list.push(value);
 };
 
-function removeKid(index) {
+async function removeKid(index) {
   const { kids } = state.settings;
   if (kids.length <= 1 || !kids[index]) return;
-  if (!confirm(`Remove ${kids[index].name}?`)) return;
+  if (!await ask(`Remove ${kids[index].name}?`, 'Remove')) return;
   kids.splice(index, 1);
   // Items that were for this kid keep pointing at the right kids.
   for (const item of [...state.activities, ...state.events]) {
@@ -359,7 +361,7 @@ async function importBackup(file) {
   try {
     const data = JSON.parse(await file.text());
     if (!data.settings || !Array.isArray(data.activities) || !Array.isArray(data.events)) throw new Error('not ours');
-    if (!confirm('Replace everything on this phone with the backup?')) return;
+    if (!await ask('Replace everything on this phone with the backup?', 'Replace')) return;
     state.settings = { ...state.settings, ...data.settings };
     state.activities = data.activities;
     state.events = data.events;

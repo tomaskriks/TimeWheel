@@ -88,3 +88,13 @@ export function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
 }
+
+// A yes/no question drawn in the page (the browser's confirm() is blocked in some places).
+export function ask(message, yes = 'Yes') {
+  const box = $('ask');
+  box.innerHTML = `<form method="dialog" class="ask-body"><p>${esc(message)}</p>
+    <div class="edit-buttons"><span class="grow"></span><button class="pill" value="no">Cancel</button>
+    <button class="pill danger" value="yes">${esc(yes)}</button></div></form>`;
+  box.showModal();
+  return new Promise((resolve) => box.addEventListener('close', () => resolve(box.returnValue === 'yes'), { once: true }));
+}

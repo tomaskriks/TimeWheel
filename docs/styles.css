@@ -336,6 +336,11 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 .edit-buttons { display: flex; gap: 8px; align-items: center; position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 12px 16px 16px; background: var(--card); }
 .grow { flex: 1; }
 
+.ask { max-width: min(92vw, 400px); }
+.ask-body { padding: 20px 16px 0; background: var(--card); border-radius: 24px; font-weight: 700; font-size: 17px; }
+.ask-body p { margin: 0 0 4px; }
+.ask-body .edit-buttons { position: static; margin: 0 -16px; border-radius: 0 0 24px 24px; }
+
 /* ---------- toast ---------- */
 
 .toast {
