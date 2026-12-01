@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="lt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFB627">
+  <title>Laiko ratas</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div id="kids" class="app">
+    <header class="top">
+      <div class="today">
+        <b id="todayWord" class="word"></b>
+        <small id="todayDate"></small>
+      </div>
+      <div id="kidPick" class="kid-pick"></div>
+      <button id="gear" class="round quiet" aria-label="Parent settings (hold)">⚙</button>
+    </header>
+
+    <main id="view" class="view"></main>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="day"><span class="ti">⏰</span><span class="word">DIENA</span></button>
+      <button data-tab="week"><span class="ti">📅</span><span class="word">SAVAITĖ</span></button>
+      <button data-tab="month"><span class="ti">🗓️</span><span class="word">MĖNUO</span></button>
+      <button data-tab="year"><span class="ti">🌍</span><span class="word">METAI</span></button>
+    </nav>
+  </div>
+
+  <main id="parents" class="parents" hidden></main>
+
+  <dialog id="detail" class="detail"></dialog>
+  <dialog id="editor" class="editor"></dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
