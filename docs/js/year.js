@@ -61,7 +61,7 @@ export function renderYear(ctx, ui) {
     if (!rad) return;
     const [x, y] = polar(C, C, rad, spots[i].deg);
     const [lx, ly] = polar(C, C, rad > 150 ? 160 : 108, mids[i]);
-    const pic = r.item.kind === 'birthday' ? r.item.badge : r.item.icon;
+    const pic = r.item.ringIcon || (r.item.kind === 'birthday' ? r.item.badge : r.item.icon);
     const past = mids[i] < pastLimit && !(thisYear && sameDay(r.from, ctx.now));
     out.push(`<g data-d="${ctx.tag({ ...r.item, day: r.from })}" class="seg${past ? ' faded' : ''}">
       <line x1="${lx}" y1="${ly}" x2="${x}" y2="${y}" stroke="${r.item.color}" stroke-width="2"/>

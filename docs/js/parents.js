@@ -58,6 +58,21 @@ function eventRows() {
   }).join('') || '<p class="quiet">Nothing yet.</p>';
 }
 
+const listOf = (kind) => (kind === 'activity' ? state.activities : kind === 'event' ? state.events : state.yearly);
+const LEVELS = [['off', 'Off'], ['month', 'Month'], ['year', 'Month + 🌍']];
+const levelSeg = (level, attrs) => `<span class="seg3">${LEVELS.map(([v, label]) =>
+  `<button type="button" class="${level === v ? 'on' : ''}" ${attrs} data-level="${v}">${label}</button>`).join('')}</span>`;
+
+// Family birthdays or the family's own holidays: tap the name to edit, the switch for where it shows.
+function yearlyRows(kind) {
+  const list = state.yearly.filter((y) => y.kind === kind)
+    .sort((a, b) => a.date.slice(5).localeCompare(b.date.slice(5)));
+  return list.map((y) => `<div class="setting holiday">
+      <button class="row-edit" data-edit="${kind}" data-id="${y.id}">${icon(y.icon)}<span class="about"><b>${esc(y.word)}</b>
+        <small>${dateWords(fromIso(y.date))}${kind === 'birthday' ? ` ${fromIso(y.date).getFullYear()}` : ''}</small></span></button>
+      ${levelSeg(y.level, `data-ylevel="${y.id}"`)}</div>`).join('');
+}
+
 function kidRows() {
   return state.settings.kids.map((k, i) => `<div class="setting kid-setting k${i % 5}">
       <button class="round" data-avatar="${i}" aria-label="Change face">${k.avatar}</button>
@@ -77,15 +92,12 @@ function styleChoices() {
       ${dial(s.id, ctx)}<b>${s.name}</b><small>${s.note}</small></button>`).join('');
 }
 
-const LEVELS = [['off', 'Off'], ['month', 'Month'], ['year', 'Month + 🌍']];
-
 function holidayRows() {
   const year = new Date().getFullYear();
   return HOLIDAYS.map((h) => {
     const d = h.on(year) < startOfDay(new Date()) ? h.on(year + 1) : h.on(year);
-    const level = holidayLevel(state, h);
     return `<div class="setting holiday">${icon(h.icon)}<span class="about"><b>${h.word}</b><small>${dateWords(d)}</small></span>
-      <span class="seg3">${LEVELS.map(([v, label]) => `<button class="${level === v ? 'on' : ''}" data-holiday="${h.id}" data-level="${v}">${label}</button>`).join('')}</span></div>`;
+      ${levelSeg(holidayLevel(state, h), `data-holiday="${h.id}"`)}</div>`;
   }).join('');
 }
 
@@ -104,7 +116,7 @@ function render() {
 
     <section class="panel">
       <h2>Dates</h2>
-      <p class="note">Theatre, a trip, a grandma's birthday, holidays away. They show on the week and month;
+      <p class="note">Theatre, a trip, a visit, holidays away (family birthdays have their own list below). They show on the week and month;
         the ones marked 🌍 also on the year ring. Give a time to put one on the day dial too.</p>
       <div class="rows">${eventRows()}</div>
       <button class="pill strong add" data-new="event">+ Add</button>
@@ -129,9 +141,20 @@ function render() {
     </section>
 
     <section class="panel">
+      <h2>Birthdays</h2>
+      <p class="note">Mom, dad, grandparents, cousins. Use their photo or a face as the picture; it shows with a 🎂,
+        and the birth year gives the age. The kids' own birthdays are set under Kids.</p>
+      ${yearlyRows('birthday')}
+      <button class="pill strong add" data-new="birthday">+ Add a birthday</button>
+    </section>
+
+    <section class="panel">
       <h2>Holidays</h2>
-      <p class="note">Show each one on the month only, or on the year ring (🌍) too. Fewer on the ring keeps it easy to read.</p>
-      ${holidayRows()}
+      <p class="note">Show each one on the month only, or on the year ring (🌍) too. Fewer on the ring keeps it easy to read.
+        Add your own for any day that comes back every year (a name day, an anniversary).</p>
+      ${yearlyRows('holiday')}
+      <button class="pill strong add" data-new="holiday">+ Add a holiday</button>
+      <div class="builtin">${holidayRows()}</div>
     </section>
 
     <section class="panel">
@@ -147,12 +170,15 @@ function render() {
 
 // ---------- the editor ----------
 
+const isYearly = (kind) => kind === 'birthday' || kind === 'holiday';
+
 function openEditor(kind, id) {
-  const source = kind === 'activity' ? state.activities : state.events;
-  const existing = source.find((x) => x.id === id);
+  const existing = listOf(kind).find((x) => x.id === id);
   const fresh = kind === 'activity'
     ? { id: newId(), word: '', icon: '⭐', color: COLORS[6], start: '17:00', end: '18:00', days: [], kids: [], week: true }
-    : { id: newId(), word: '', icon: '⭐', color: COLORS[8], date: iso(addDays(new Date(), 1)), endDate: '', yearly: false, start: '', end: '', kids: [] };
+    : kind === 'event'
+      ? { id: newId(), word: '', icon: '⭐', color: COLORS[8], date: iso(addDays(new Date(), 1)), endDate: '', yearly: false, start: '', end: '', kids: [] }
+      : { id: newId(), kind, word: '', icon: kind === 'birthday' ? '👩' : '⭐', color: kind === 'birthday' ? COLORS[9] : COLORS[2], date: '', level: 'year' };
   draft = { kind, isNew: !existing, item: structuredClone(existing || fresh) };
   renderEditor();
   $('editor').showModal();
@@ -160,8 +186,12 @@ function openEditor(kind, id) {
 
 function renderEditor() {
   const { kind, item, isNew } = draft;
-  const kidsChips = state.settings.kids.map((k, i) => `<button type="button" class="chipbtn${item.kids.includes(i) ? ' on' : ''}" data-kidchip="${i}">${k.avatar} ${esc(k.name)}</button>`).join('');
-  const when = kind === 'activity' ? `
+  const kidsChips = isYearly(kind) ? '' : state.settings.kids.map((k, i) => `<button type="button" class="chipbtn${item.kids.includes(i) ? ' on' : ''}" data-kidchip="${i}">${k.avatar} ${esc(k.name)}</button>`).join('');
+  const when = isYearly(kind) ? `
+      <div class="field"><label class="lab">${kind === 'birthday' ? 'Birthday <small>(with the year they were born, for the age)</small>' : 'Date <small>(it comes back on this day every year)</small>'}
+        <input type="date" value="${item.date}" data-f="date" required></label></div>
+      <div class="field"><span class="lab">Show it on</span>${levelSeg(item.level, 'data-levelpick')}</div>`
+    : kind === 'activity' ? `
       <div class="field two"><label>Starts<input type="time" value="${item.start}" data-f="start" required></label>
         <label>Ends<input type="time" value="${item.end}" data-f="end" required></label></div>
       <div class="field"><span class="lab">Days</span>
@@ -181,9 +211,9 @@ function renderEditor() {
   $('editor').innerHTML = `<form class="edit" method="dialog">
     <div class="edit-top">
       <span class="preview" style="--c:${item.color}">${icon(item.icon, 'big')}</span>
-      <label class="wordlab">Word <small>(capitals, Lithuanian)</small>
+      <label class="wordlab">${kind === 'birthday' ? 'Who' : 'Word'} <small>(capitals, Lithuanian)</small>
         <input type="text" value="${esc(item.word)}" data-f="word" maxlength="24"
-          autocapitalize="characters" placeholder="FUTBOLAS" required></label>
+          autocapitalize="characters" placeholder="${kind === 'birthday' ? 'MAMA' : kind === 'holiday' ? 'VARDADIENIS' : 'FUTBOLAS'}" required></label>
     </div>
 
     <div class="field"><span class="lab">Picture</span>
@@ -200,7 +230,7 @@ function renderEditor() {
 
     ${when}
 
-    <div class="field"><span class="lab">For <small>(none chosen = everyone)</small></span><div class="chips">${kidsChips}</div></div>
+    ${kidsChips ? `<div class="field"><span class="lab">For <small>(none chosen = everyone)</small></span><div class="chips">${kidsChips}</div></div>` : ''}
 
     <div class="edit-buttons">
       ${isNew ? '' : '<button type="button" class="pill danger" data-delete>Delete</button>'}
@@ -224,7 +254,9 @@ function saveDraft() {
   const { kind, item, isNew } = draft;
   item.word = item.word.trim().toLocaleUpperCase('lt');
   if (!item.word) return toast('Write a word, e.g. FUTBOLAS');
-  if (kind === 'activity') {
+  if (isYearly(kind)) {
+    if (!item.date) return toast(kind === 'birthday' ? 'Choose the birthday' : 'Choose a date');
+  } else if (kind === 'activity') {
     if (!item.start || !item.end || item.start === item.end) return toast('Choose when it starts and ends');
     if (!item.days.length) return toast('Choose at least one day');
     item.days.sort();
@@ -233,7 +265,7 @@ function saveDraft() {
     if (item.endDate && item.endDate <= item.date) item.endDate = '';
     if (!item.start || !item.end || toMin(item.end) <= toMin(item.start)) { item.start = ''; item.end = ''; }
   }
-  const list = kind === 'activity' ? state.activities : state.events;
+  const list = listOf(kind);
   if (isNew) list.push(item);
   else list.splice(list.findIndex((x) => x.id === item.id), 1, item);
   $('editor').close();
@@ -272,6 +304,12 @@ function bind() {
       kid.avatar = AVATARS[next];
       return void commit();
     }
+    const ylev = t.closest('[data-ylevel]');
+    if (ylev) {
+      const y = state.yearly.find((x) => x.id === ylev.dataset.ylevel);
+      if (y) y.level = ylev.dataset.level;
+      return void commit();
+    }
     const hol = t.closest('[data-holiday]');
     if (hol) { state.settings.holidays[hol.dataset.holiday] = hol.dataset.level; return void commit(); }
     const num = t.closest('[data-numbers]');
@@ -308,7 +346,7 @@ function bind() {
     if (d.delete !== undefined) {
       const { kind, item } = draft;
       if (!await ask(`Delete ${item.word || 'this'}?`, 'Delete')) return;
-      const list = kind === 'activity' ? state.activities : state.events;
+      const list = listOf(kind);
       list.splice(list.findIndex((x) => x.id === item.id), 1);
       ed.close();
       draft = null;
@@ -321,6 +359,7 @@ function bind() {
     if (d.kidchip !== undefined) toggle(draft.item.kids, Number(d.kidchip));
     if (d.daychip !== undefined) toggle(draft.item.days, Number(d.daychip));
     if (d.days) draft.item.days = d.days.split(',').map(Number);
+    if (d.levelpick !== undefined) draft.item.level = d.level;
     const scroll = ed.querySelector('.edit')?.scrollTop || 0;
     renderEditor();
     ed.querySelector('.edit').scrollTop = scroll;
@@ -374,6 +413,7 @@ async function importBackup(file) {
     state.settings = { ...state.settings, ...data.settings };
     state.activities = data.activities;
     state.events = data.events;
+    state.yearly = Array.isArray(data.yearly) ? data.yearly : [];
     commit();
     toast('Backup loaded');
   } catch {
