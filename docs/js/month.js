@@ -3,7 +3,7 @@
 
 import { DAY_SHORT, DAY_WORDS, MONTH_WORDS, addDays, eventsOn, mondayOf, nights, sameDay, sleepsUntil, upcoming, weekday } from './calendar.js';
 import { dateWords } from './week.js';
-import { esc, icon } from './util.js';
+import { esc, badge, icon } from './util.js';
 
 export function soonList(ctx, count) {
   const list = upcoming(ctx.state, ctx.now, count, ctx.kid);
@@ -11,7 +11,7 @@ export function soonList(ctx, count) {
   return `<div class="soon-list"><h3 class="word">NETRUKUS</h3>${list.map((e) => `
     <button class="srow" data-d="${ctx.tag({ ...e })}" style="--c:${e.color}">
       ${icon(e.icon, 'big')}
-      <span class="txt"><b class="word">${esc(e.word)}</b>${e.badge ? `<span class="badge">${e.badge}</span>` : ''}
+      <span class="txt"><b class="word">${esc(e.word)}</b>${badge(e.badge)}
         <small>${dateWords(e.day)} · ${e.sleeps === 0 ? 'ŠIANDIEN' : e.sleeps === 1 ? 'RYTOJ' : `dar ${nights(e.sleeps)}`}</small></span>
       ${e.sleeps > 0 && e.sleeps <= 14 ? `<span class="sleeps-mini">${'🌙'.repeat(e.sleeps)}</span>` : ''}
     </button>`).join('')}</div>`;
@@ -52,7 +52,7 @@ export function renderMonth(ctx, ui) {
         <button class="pill" data-openday="${d.toISOString()}">⏰ DIENA</button></div>
       ${n > 1 ? `<div class="sleeps">${'🌙'.repeat(Math.min(n, 31))}</div>` : ''}
       <div class="wdd-items">${events.map((e) => `<button class="witem" data-d="${ctx.tag({ ...e, day: d })}" style="--c:${e.color}">
-        ${icon(e.icon, 'big')}<b class="word">${esc(e.word)}</b>${e.badge ? `<span class="badge">${e.badge}</span>` : ''}</button>`).join('')
+        ${icon(e.icon, 'big')}<b class="word">${esc(e.word)}</b>${badge(e.badge)}</button>`).join('')
         || '<p class="quiet">Nieko ypatingo</p>'}</div>
     </div>`;
   }

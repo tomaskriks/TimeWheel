@@ -13,6 +13,9 @@ export function icon(pic, cls = '') {
   return `<span class="ico ${cls}">${esc(pic || '⭐')}</span>`;
 }
 
+// A small picture beside a word: a kid's face or photo on their birthday, a cake on a grown-up's.
+export const badge = (pic) => (pic ? `<span class="badge">${icon(pic)}</span>` : '');
+
 // The same picture inside an SVG, centred on (x, y).
 let clipCount = 0;
 export function svgIcon(pic, x, y, size) {

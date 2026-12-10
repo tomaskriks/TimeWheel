@@ -4,7 +4,7 @@ import { nowAndNext, renderDay } from './day.js';
 import { renderMonth } from './month.js';
 import { openParents } from './parents.js';
 import { load, save } from './store.js';
-import { $, esc, icon, toast } from './util.js';
+import { $, esc, icon, isPhoto, toast } from './util.js';
 import { dateWords, numBadge, renderWeek, showDate, showWeekday } from './week.js';
 import { renderYear } from './year.js';
 
@@ -36,7 +36,7 @@ function renderHeader(ctx) {
   $('todayNum').innerHTML = showWeekday(state) ? numBadge(ctx.now) : '';
   $('todayDate').textContent = showDate(state) ? dateWords(ctx.now) : '';
   $('kidPick').innerHTML = state.settings.kids.map((k, i) => `<button class="face k${i % 5}${ui.kid === i ? ' on' : ''}"
-      data-kid="${i}" aria-pressed="${ui.kid === i}" aria-label="${esc(k.name)}">${k.avatar}</button>`).join('');
+      data-kid="${i}" aria-pressed="${ui.kid === i}" aria-label="${esc(k.name)}">${icon(k.avatar)}</button>`).join('');
   $('kidPick').classList.toggle('filtered', ui.kid !== null);
   for (const b of $('tabs').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === ui.tab);
 }
@@ -91,7 +91,7 @@ function showDetail(item) {
     else if (n > 1) lines.push(`<p>dar ${nights(n)}</p><p class="sleeps">${'🌙'.repeat(Math.min(n, 31))}${n > 31 ? '…' : ''}</p>`);
   }
   if (item.kind === 'birthday' && item.age > 0) lines.push(`<p class="age">${icon(item.who)} 🎂 ${item.age}</p>`);
-  const who = (item.kids || []).map((k) => state.settings.kids[k]?.avatar).filter(Boolean).join(' ');
+  const who = (item.kids || []).map((k) => state.settings.kids[k]?.avatar).filter(Boolean).map((a) => icon(a)).join(' ');
   $('detail').innerHTML = `<form method="dialog" class="detail-body" style="--c:${item.color}">
     ${icon(item.icon, 'huge')}
     <h2 class="word">${esc(item.word)}</h2>
@@ -180,7 +180,8 @@ $('kidPick').addEventListener('click', (e) => {
   ui.kid = ui.kid === i ? null : i;
   keepUi();
   render();
-  toast(ui.kid === null ? `VISI ${state.settings.kids.map((k) => k.avatar).join('')}` : `${state.settings.kids[i].avatar} ${state.settings.kids[i].name}`);
+  const face = (k) => (isPhoto(k.avatar) ? '' : `${k.avatar} `);
+  toast(ui.kid === null ? `VISI ${state.settings.kids.map((k) => face(k)).join('')}` : `${face(state.settings.kids[i])}${state.settings.kids[i].name}`);
 });
 
 // The gear opens only on a long press, so kids don't wander into settings.

@@ -2,7 +2,7 @@
 // Tapping the next thing opens a big countdown (see countdown.js).
 
 import { addDays, dayPieces, duration, eventsOn, hhmm, toMin, weekdayNumber } from './calendar.js';
-import { arc, esc, icon, iconTracks, polar, svgIcon } from './util.js';
+import { arc, esc, badge, icon, iconTracks, polar, svgIcon } from './util.js';
 
 const C = 200;   // every dial is drawn in a 400 x 400 box
 
@@ -242,7 +242,7 @@ function agenda(ctx) {
 export function renderDay(ctx) {
   const allDay = eventsOn(ctx.state, ctx.date, ctx.kid);
   const chips = allDay.map((e) => `<button class="chip" data-d="${ctx.tag(e)}" style="--c:${e.color}">
-      ${icon(e.icon)}<b class="word">${esc(e.word)}</b>${e.badge ? `<span class="badge">${e.badge}</span>` : ''}</button>`).join('');
+      ${icon(e.icon)}<b class="word">${esc(e.word)}</b>${badge(e.badge)}</button>`).join('');
   const style = ctx.state.settings.dayStyle;
   return `<section class="day style-${style}">
     <div class="dial-wrap">${dial(style, ctx)}</div>

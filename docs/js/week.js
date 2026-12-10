@@ -2,7 +2,7 @@
 // and the things that make each day special (football, theatre, a birthday).
 
 import { DAY_SHORT, DAY_WORDS, addDays, eventsOn, hhmm, mondayOf, nights, sameDay, sleepsUntil, toMin, weekActivities, weekday, weekdayNumber } from './calendar.js';
-import { esc, icon } from './util.js';
+import { esc, badge, icon } from './util.js';
 
 const GENITIVE = ['sausio', 'vasario', 'kovo', 'balandžio', 'gegužės', 'birželio', 'liepos', 'rugpjūčio', 'rugsėjo', 'spalio', 'lapkričio', 'gruodžio'];
 export const dateWords = (d) => `${GENITIVE[d.getMonth()]} ${d.getDate()}`;
@@ -41,7 +41,7 @@ export function renderWeek(ctx, ui) {
       <span class="wd-head"><b>${DAY_SHORT[i]}</b>${showWeekday(ctx.state) ? numBadge(d) : `<span class="dn">${d.getDate()}</span>`}
         ${showWeekday(ctx.state) && showDate(ctx.state) ? `<small class="dsmall">${d.getDate()}</small>` : ''}</span>
       ${isToday ? '<span class="here">☀️</span>' : past ? '<span class="here done">✓</span>' : moons(sleepsUntil(today, d))}
-      <span class="wd-items">${items.map((it) => `<span class="wi" style="--c:${it.color}">${icon(it.icon)}<span class="lbl">${esc(it.word)}</span>${it.badge ? `<span class="badge">${it.badge}</span>` : ''}</span>`).join('')}</span>
+      <span class="wd-items">${items.map((it) => `<span class="wi" style="--c:${it.color}">${icon(it.icon)}<span class="lbl">${esc(it.word)}</span>${badge(it.badge)}</span>`).join('')}</span>
     </button>`;
   }).join('');
 
@@ -54,7 +54,7 @@ export function renderWeek(ctx, ui) {
       <button class="pill" data-openday="${selected.toISOString()}">⏰ DIENA</button></div>
     ${n > 0 ? `<div class="sleeps">${'🌙'.repeat(Math.min(n, 14))}</div>` : ''}
     <div class="wdd-items">${items.length ? items.map((it) => `<button class="witem" data-d="${ctx.tag({ ...it, day: selected })}" style="--c:${it.color}">
-        ${icon(it.icon, 'big')}<b class="word">${esc(it.word)}</b>${it.badge ? `<span class="badge">${it.badge}</span>` : ''}
+        ${icon(it.icon, 'big')}<b class="word">${esc(it.word)}</b>${badge(it.badge)}
         <small>${it.start ? hhmm(toMin(it.start)) : ''}</small></button>`).join('')
       : '<p class="quiet">Nieko ypatingo</p>'}</div>
   </div>`;
