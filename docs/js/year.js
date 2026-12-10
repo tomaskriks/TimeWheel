@@ -2,7 +2,7 @@
 // and a hand at today. Tap a month to see its full name and its things; tap it again to open it.
 
 import { MONTH_SHORT, MONTH_WORDS, SEASON, monthThings, nights, sameDay, sleepsUntil, yearRanges } from './calendar.js';
-import { arc, esc, icon, placeIcons, polar, svgIcon } from './util.js';
+import { arc, esc, badge, icon, placeIcons, polar, svgIcon } from './util.js';
 import { dateWords } from './week.js';
 
 const C = 200;
@@ -16,7 +16,7 @@ function monthList(ctx, year, month) {
     const when = n === 0 ? 'ŠIANDIEN' : n === 1 ? 'RYTOJ' : n > 1 ? `dar ${nights(n)}` : '';
     return `<button class="srow${n < 0 ? ' past' : ''}" data-d="${ctx.tag({ ...e })}" style="--c:${e.color}">
       ${icon(e.icon, 'big')}
-      <span class="txt"><b class="word">${esc(e.word)}</b>${e.badge ? `<span class="badge">${e.badge}</span>` : ''}
+      <span class="txt"><b class="word">${esc(e.word)}</b>${badge(e.badge)}
         <small>${dateWords(e.day)}${when ? ` · ${when}` : ''}</small></span>
     </button>`;
   }).join('');

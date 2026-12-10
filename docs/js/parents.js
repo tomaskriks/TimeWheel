@@ -33,7 +33,7 @@ const daysText = (days) => days.length === 7 ? 'every day'
   : days.join() === '0,1,2,3,4' ? 'Mon–Fri'
     : days.join() === '5,6' ? 'weekend'
       : days.map((d) => DAY_SHORT[d]).join(', ');
-const whoText = (kids) => (kids && kids.length ? kids.map((k) => state.settings.kids[k]?.avatar || '').join('') : '');
+const whoText = (kids) => (kids && kids.length ? kids.map((k) => state.settings.kids[k] ? icon(state.settings.kids[k].avatar) : '').join('') : '');
 
 function activityRows() {
   const list = [...state.activities].sort((a, b) => toMin(a.start) - toMin(b.start));
@@ -75,7 +75,7 @@ function yearlyRows(kind) {
 
 function kidRows() {
   return state.settings.kids.map((k, i) => `<div class="setting kid-setting k${i % 5}">
-      <button class="round" data-avatar="${i}" aria-label="Change face">${k.avatar}</button>
+      <button class="round" data-avatar="${i}" aria-label="Change face or photo">${icon(k.avatar)}</button>
       <input type="text" maxlength="14" value="${esc(k.name)}" data-kidname="${i}" aria-label="Name">
       <label class="bday">🎂 Birthday<input type="date" value="${esc(k.birthday)}" data-kidbday="${i}" aria-label="Birthday"></label>
       <button class="round small" data-removekid="${i}" aria-label="Remove ${esc(k.name)}"
@@ -135,7 +135,7 @@ function render() {
 
     <section class="panel">
       <h2>Kids</h2>
-      <p class="note">Tap a face to change it. Birthdays appear on the month and year with the kid's face.
+      <p class="note">Tap a face to choose another one or a photo. Birthdays appear on the month and year with the kid's face.
         On the kids' screen, tapping a face shows only that kid's things.</p>
       ${kidRows()}
     </section>
@@ -186,7 +186,7 @@ function openEditor(kind, id) {
 
 function renderEditor() {
   const { kind, item, isNew } = draft;
-  const kidsChips = isYearly(kind) ? '' : state.settings.kids.map((k, i) => `<button type="button" class="chipbtn${item.kids.includes(i) ? ' on' : ''}" data-kidchip="${i}">${k.avatar} ${esc(k.name)}</button>`).join('');
+  const kidsChips = isYearly(kind) ? '' : state.settings.kids.map((k, i) => `<button type="button" class="chipbtn${item.kids.includes(i) ? ' on' : ''}" data-kidchip="${i}">${icon(k.avatar)} ${esc(k.name)}</button>`).join('');
   const when = isYearly(kind) ? `
       <div class="field"><label class="lab">${kind === 'birthday' ? 'Birthday <small>(with the year they were born, for the age)</small>' : 'Date <small>(it comes back on this day every year)</small>'}
         <input type="date" value="${item.date}" data-f="date" required></label></div>
@@ -239,6 +239,39 @@ function renderEditor() {
       <button type="submit" class="pill strong" data-save>Save</button>
     </div>
   </form>`;
+}
+
+// ---------- a kid's face: an emoji or a photo ----------
+
+function openFacePicker(index) {
+  draft = { kind: 'face', index };
+  emojiGroup = Math.max(0, EMOJI.findIndex((g) => g.name === 'Animals'));
+  renderFacePicker();
+  $('editor').showModal();
+}
+
+function renderFacePicker() {
+  const kid = state.settings.kids[draft.index];
+  $('editor').innerHTML = `<form class="edit" method="dialog">
+    <div class="edit-top"><span class="preview" style="--c:var(--kid${draft.index % 5})">${icon(kid.avatar, 'big')}</span>
+      <b class="wordlab">${esc(kid.name)}<small>Choose a face or a photo</small></b></div>
+    <div class="field">
+      <div class="groups">${EMOJI.map((g, i) => `<button type="button" class="grp${i === emojiGroup ? ' on' : ''}" data-group="${i}" aria-label="${g.name}">${g.icon}</button>`).join('')}</div>
+      <div class="emoji-grid">${EMOJI[emojiGroup].list.map((e) => `<button type="button" class="emo-btn${e === kid.avatar ? ' on' : ''}" data-emoji="${e}">${e}</button>`).join('')}</div>
+      <div class="photo-btns">
+        <label class="pill">📷 Take a photo<input type="file" accept="image/*" capture="user" data-photo hidden></label>
+        <label class="pill">🖼️ From the phone<input type="file" accept="image/*" data-photo hidden></label>
+      </div>
+    </div>
+    <div class="edit-buttons"><span class="grow"></span><button type="button" class="pill" data-cancel>Close</button></div>
+  </form>`;
+}
+
+function setFace(pic) {
+  state.settings.kids[draft.index].avatar = pic;
+  $('editor').close();
+  draft = null;
+  commit();
 }
 
 // Keeps typed values when the editor redraws (choosing a picture or a colour redraws it).
@@ -296,14 +329,7 @@ function bind() {
     const rm = t.closest('[data-removekid]');
     if (rm) return void removeKid(Number(rm.dataset.removekid));
     const av = t.closest('[data-avatar]');
-    if (av) {
-      const kid = state.settings.kids[av.dataset.avatar];
-      const taken = state.settings.kids.map((k) => k.avatar);
-      let next = AVATARS.indexOf(kid.avatar);
-      do { next = (next + 1) % AVATARS.length; } while (taken.includes(AVATARS[next]));
-      kid.avatar = AVATARS[next];
-      return void commit();
-    }
+    if (av) return void openFacePicker(Number(av.dataset.avatar));
     const ylev = t.closest('[data-ylevel]');
     if (ylev) {
       const y = state.yearly.find((x) => x.id === ylev.dataset.ylevel);
@@ -352,6 +378,11 @@ function bind() {
       draft = null;
       return void commit();
     }
+    if (draft.kind === 'face') {
+      if (d.emoji) return void setFace(d.emoji);
+      if (d.group !== undefined) { emojiGroup = Number(d.group); renderFacePicker(); }
+      return;
+    }
     readFields();
     if (d.group !== undefined) emojiGroup = Number(d.group);
     if (d.emoji) draft.item.icon = d.emoji;
@@ -367,9 +398,11 @@ function bind() {
 
   ed.addEventListener('change', async (e) => {
     if (!e.target.matches('[data-photo]') || !e.target.files[0] || !draft) return;
-    readFields();
     try {
-      draft.item.icon = await shrinkPhoto(e.target.files[0]);
+      const photo = await shrinkPhoto(e.target.files[0]);
+      if (draft.kind === 'face') return void setFace(photo);
+      readFields();
+      draft.item.icon = photo;
       renderEditor();
     } catch {
       toast('Could not open that picture');
