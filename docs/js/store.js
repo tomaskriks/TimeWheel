@@ -51,6 +51,9 @@ function defaults() {
       { word: 'VONIA', icon: '🛁', color: '#14A39A', start: '20:15', end: '20:40', days: EVERY_DAY },
       { word: 'PASAKA', icon: '📖', color: '#F15BB5', start: '20:40', end: '21:00', days: EVERY_DAY },
     ].map((a) => ({ id: newId(), kids: [], ...a })),
+    // Family birthdays and the family's own holidays: every year, each off, on the month,
+    // or on the month and the year ring: { id, kind: 'birthday' | 'holiday', word, icon, color, date, level }.
+    yearly: [],
     // Things on dates: one day, a few days (a trip), or every year (a birthday).
     events: [
       { word: 'TEATRAS', icon: '🎭', color: '#9B5DE5', date: iso(nextSaturday()), start: '11:00', end: '12:30' },

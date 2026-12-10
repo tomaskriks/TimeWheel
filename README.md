@@ -61,8 +61,11 @@ Hold the ⚙ gear (little fingers won't find it by accident). There you can:
 - choose each thing's **picture**: from about 300 emoji in groups, or a photo taken or picked on the phone,
   plus a colour,
 - set the **kids**: names, faces and birthdays,
+- add **family birthdays** (mom, dad, grandparents) with the person's photo or a face, shown with a 🎂 and
+  their age, on the month only or on the year ring too,
 - set each built-in **Lithuanian holiday** to off, month only, or month and year ring (Kalėdos, Velykos,
-  Užgavėnės, Joninės and more; Easter-based ones are worked out for every year),
+  Užgavėnės, Joninės and more; Easter-based ones are worked out for every year), and **add your own**
+  (a name day, an anniversary) that come back every year,
 - pick the **day dial look**, getting-up and bed times, and when "soon" starts,
 - choose what a day's **number** is: the weekday (Thursday is 4), the date, or both,
 - **save a backup** file and load it on another phone.

@@ -462,3 +462,8 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 }
 
 .setting:has(.seg3) { flex-wrap: wrap; }
+
+/* A family birthday or own holiday row: the name opens the editor, the switch sits below. */
+.row-edit { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; text-align: left; }
+.builtin { margin-top: 12px; border-top: 3px solid var(--bg); }
+.edit .seg3 { justify-self: start; }

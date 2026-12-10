@@ -128,9 +128,23 @@ export function eventsOn(state, day, kid = null) {
     const b = fromIso(k.birthday);
     if (b.getMonth() === day.getMonth() && b.getDate() === day.getDate() && day >= b) {
       list.push({ id: `b-${i}`, word: 'GIMTADIENIS', icon: '🎂', color: '#F15BB5', kind: 'birthday',
-        badge: k.avatar, kidIndex: i, age: day.getFullYear() - b.getFullYear(), onYear: true });
+        badge: k.avatar, who: k.avatar, kidIndex: i, age: day.getFullYear() - b.getFullYear(), onYear: true });
     }
   });
+  // Family birthdays (the person's picture, with a cake) and the family's own holidays.
+  for (const y of state.yearly || []) {
+    if (!y.date || y.level === 'off') continue;
+    const d = fromIso(y.date);
+    if (d.getMonth() !== day.getMonth() || d.getDate() !== day.getDate()) continue;
+    const onYear = y.level !== 'month';
+    if (y.kind === 'birthday') {
+      if (day < d) continue;   // not born yet
+      list.push({ id: `y-${y.id}`, word: y.word, icon: y.icon, color: y.color, kind: 'birthday',
+        badge: '🎂', who: y.icon, ringIcon: y.icon, age: day.getFullYear() - d.getFullYear(), onYear });
+    } else {
+      list.push({ id: `y-${y.id}`, word: y.word, icon: y.icon, color: y.color, kind: 'holiday', onYear });
+    }
+  }
   for (const e of state.events) {
     if (forKid(e, kid) && eventCovers(e, day)) list.push({ ...e, kind: 'event', onYear: eventOnYear(e) });
   }

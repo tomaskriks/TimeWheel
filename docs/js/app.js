@@ -90,7 +90,7 @@ function showDetail(item) {
     else if (n === 1) lines.push('<p class="word">RYTOJ!</p>');
     else if (n > 1) lines.push(`<p>dar ${nights(n)}</p><p class="sleeps">${'🌙'.repeat(Math.min(n, 31))}${n > 31 ? '…' : ''}</p>`);
   }
-  if (item.kind === 'birthday') lines.push(`<p class="age">${item.badge} 🎂 ${item.age}</p>`);
+  if (item.kind === 'birthday' && item.age > 0) lines.push(`<p class="age">${icon(item.who)} 🎂 ${item.age}</p>`);
   const who = (item.kids || []).map((k) => state.settings.kids[k]?.avatar).filter(Boolean).join(' ');
   $('detail').innerHTML = `<form method="dialog" class="detail-body" style="--c:${item.color}">
     ${icon(item.icon, 'huge')}
