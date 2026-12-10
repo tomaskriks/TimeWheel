@@ -60,7 +60,7 @@ Hold the ⚙ gear (little fingers won't find it by accident). There you can:
   (by default only trips and yearly ones do, so the ring stays readable),
 - choose each thing's **picture**: from about 300 emoji in groups, or a photo taken or picked on the phone,
   plus a colour,
-- set the **kids**: names, faces and birthdays,
+- set the **kids**: names, a face or a photo, and birthdays,
 - add **family birthdays** (mom, dad, grandparents) with the person's photo or a face, shown with a 🎂 and
   their age, on the month only or on the year ring too,
 - set each built-in **Lithuanian holiday** to off, month only, or month and year ring (Kalėdos, Velykos,
