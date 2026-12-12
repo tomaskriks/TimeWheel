@@ -208,7 +208,10 @@ async function put(state, kind, item) {
   const ev = toEvent(kind, item);
   let gId = item.gId;
   if (!gId) gId = (await google.findByAppId(calendarId, item.id))?.id;
-  const saved = gId ? await google.patchEvent(calendarId, gId, ev) : await google.insertEvent(calendarId, ev);
+  // New events get no reminders (Google would add the calendar's default, e.g. 10 minutes before).
+  // Changing an event leaves its reminders as they are.
+  const saved = gId ? await google.patchEvent(calendarId, gId, ev)
+    : await google.insertEvent(calendarId, { ...ev, reminders: { useDefault: false, overrides: [] } });
   return { ...item, gId: saved.id };
 }
 
