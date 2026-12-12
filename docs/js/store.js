@@ -35,7 +35,9 @@ function defaults() {
         { name: 'Kid 2', avatar: '🐼', birthday: '' },
         { name: 'Kid 3', avatar: '🦁', birthday: '' },
       ],
-      holidays: {},           // id -> false when a built-in holiday is switched off
+      holidays: {},           // id -> 'off' | 'month' | 'year' for the built-in holidays
+      mode: 'local',          // local: everything on this phone | google: shared through a Google calendar
+      google: {},             // { calendarId, calendarName, color } in calendar mode
     },
     // Things that happen on the same weekdays every week.
     activities: [
@@ -54,6 +56,8 @@ function defaults() {
     // Family birthdays and the family's own holidays: every year, each off, on the month,
     // or on the month and the year ring: { id, kind: 'birthday' | 'holiday', word, icon, color, date, level }.
     yearly: [],
+    cloud: null,              // calendar mode: the last copy read from the calendar (see sync.js)
+    photos: {},               // calendar mode: photo pictures by item id (photos don't fit in an event)
     // Things on dates: one day, a few days (a trip), or every year (a birthday).
     events: [
       { word: 'TEATRAS', icon: '🎭', color: '#9B5DE5', date: iso(nextSaturday()), start: '11:00', end: '12:30' },

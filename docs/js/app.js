@@ -4,6 +4,8 @@ import { nowAndNext, renderDay } from './day.js';
 import { renderMonth } from './month.js';
 import { openParents } from './parents.js';
 import { load, save } from './store.js';
+import * as google from './google.js';
+import { isGoogle, pull, viewState } from './sync.js';
 import { $, esc, icon, isPhoto, toast } from './util.js';
 import { dateWords, numBadge, renderWeek, showDate, showWeekday } from './week.js';
 import { renderYear } from './year.js';
@@ -26,8 +28,10 @@ function context() {
   const date = addDays(startOfDay(now), ui.tab === 'day' ? ui.dayShift : 0);
   const isToday = sameDay(date, now);
   const nm = isToday ? nowMin(now) : null;
-  const ctx = { state, kid: ui.kid, now, date, isToday, nm, tag };
-  ctx.nn = nowAndNext(state, date, ui.kid, nm ?? -1);
+  // In calendar mode the screens show the calendar's things (see sync.js).
+  const shown = viewState(state);
+  const ctx = { state: shown, kid: ui.kid, now, date, isToday, nm, tag };
+  ctx.nn = nowAndNext(shown, date, ui.kid, nm ?? -1);
   return ctx;
 }
 
@@ -39,6 +43,8 @@ function renderHeader(ctx) {
       data-kid="${i}" aria-pressed="${ui.kid === i}" aria-label="${esc(k.name)}">${icon(k.avatar)}</button>`).join('');
   $('kidPick').classList.toggle('filtered', ui.kid !== null);
   for (const b of $('tabs').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === ui.tab);
+  // In calendar mode, a small button appears when Google needs a tap to connect again.
+  $('cloud').hidden = !(isGoogle(state) && !google.signedIn());
 }
 
 function dayNav(ctx) {
@@ -151,10 +157,37 @@ $('view').addEventListener('click', (e) => {
   render();
 });
 
+// ---------- calendar mode: read the calendar now and then ----------
+
+let pulling = false;
+async function refresh(force = false) {
+  if (!isGoogle(state) || pulling || !google.signedIn() || !$('parents').hidden) return;
+  if (!force && state.cloud && Date.now() - state.cloud.at < 2 * 60000) return;
+  pulling = true;
+  try {
+    await pull(state);
+    save(state);
+  } catch {
+    // Offline or signed out: the kids keep seeing the last copy.
+  } finally {
+    pulling = false;
+    render();
+  }
+}
+
+$('cloud').addEventListener('click', async () => {
+  try {
+    await google.signIn();
+    await refresh(true);
+  } catch (e) {
+    toast(e.message);
+  }
+});
+
 // The next thing today, as something the countdown can count down to.
 function nextTarget() {
   const now = new Date();
-  const { next } = nowAndNext(state, startOfDay(now), ui.kid, nowMin(now));
+  const { next } = nowAndNext(viewState(state), startOfDay(now), ui.kid, nowMin(now));
   return next && { word: next.item.word, icon: next.item.icon, color: next.item.color,
     at: startOfDay(now).getTime() + next.start * 60000 };
 }
@@ -208,6 +241,7 @@ function showParents() {
       $('kids').hidden = false;
       if (ui.kid !== null && !state.settings.kids[ui.kid]) ui.kid = null;
       render();
+      refresh();
     },
   });
 }
@@ -215,10 +249,12 @@ function showParents() {
 // ---------- keep the clock moving ----------
 
 setInterval(() => { if (!document.hidden && !$('detail').open) render(); }, 15000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); refresh(); } });
 window.addEventListener('resize', () => render());
 
 render();
+refresh(true);
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
