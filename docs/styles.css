@@ -472,3 +472,13 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 .row-edit { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; text-align: left; }
 .builtin { margin-top: 12px; border-top: 3px solid var(--bg); }
 .edit .seg3 { justify-self: start; }
+
+/* Calendar mode */
+.round.cloud { width: 36px; height: 36px; font-size: 18px; background: #FFE1E1; }
+.seg3.wide { display: flex; width: 100%; margin-bottom: 10px; }
+.seg3.wide button { flex: 1; min-height: 44px; font-size: 15px; }
+.seg3 button:disabled { opacity: .4; }
+.panel code { font-size: 13px; background: var(--bg); padding: 1px 5px; border-radius: 6px; }
+.parents .setting .pill { flex: none; }
+.buttons + .buttons, .note + .buttons { margin-top: 8px; }
+.buttons + .note { margin-top: 14px; }

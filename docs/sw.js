@@ -1,11 +1,11 @@
 // Makes the app open without internet once it has been opened online.
 // Everything the app needs is in this list; nothing is fetched from other sites.
-const SHELL = 'shell-v1';
+const SHELL = 'shell-v2';
 
 const FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/calendar.js', 'js/day.js', 'js/week.js', 'js/month.js', 'js/year.js',
-  'js/parents.js', 'js/pictures.js', 'js/countdown.js', 'js/store.js', 'js/util.js',
+  'js/parents.js', 'js/pictures.js', 'js/countdown.js', 'js/config.js', 'js/google.js', 'js/sync.js', 'js/store.js', 'js/util.js',
   'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
