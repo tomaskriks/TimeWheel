@@ -482,3 +482,7 @@ input[type="checkbox"] { min-height: 0; width: 24px; height: 24px; accent-color:
 .parents .setting .pill { flex: none; }
 .buttons + .buttons, .note + .buttons { margin-top: 8px; }
 .buttons + .note { margin-top: 14px; }
+
+/* The small cake (or face) beside a birthday stays small, also inside the week's round pictures. */
+.wi .badge { top: -4px; right: calc(50% - 30px); font-size: 15px; }
+.wi .badge .ico, .badge .ico { width: 1.2em; height: 1.2em; font-size: inherit; border: 0; background: none; box-shadow: none; }
