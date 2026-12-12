@@ -68,9 +68,13 @@ Hold the ⚙ gear (little fingers won't find it by accident). There you can:
   (a name day, an anniversary) that come back every year,
 - pick the **day dial look**, getting-up and bed times, and when "soon" starts,
 - choose what a day's **number** is: the weekday (Thursday is 4), the date, or both,
-- **save a backup** file and load it on another phone.
+- **save a backup** file (everything) or a **settings** file (kids, faces, photos, looks) and load it
+  on another phone; on a phone this opens the share sheet,
+- optionally **share everything through a Google calendar**: every phone reads and changes one shared
+  calendar, and things added in Google Calendar itself show up too. See [SETUP-GOOGLE.md](SETUP-GOOGLE.md).
 
-**Private by design:** no account, no tracking, no internet needed. Everything is saved only on the phone.
+**Private by design:** no account, no tracking, no internet needed. Everything is saved only on the phone,
+unless you switch on Google Calendar sharing; then it goes only to your own Google calendar.
 
 ---
 
@@ -88,6 +92,9 @@ after the first visit it opens without internet, and everything is saved on the 
 | `docs/js/parents.js` | Parents' corner and the editor |
 | `docs/js/pictures.js` | Emoji groups and shrinking phone photos |
 | `docs/js/store.js` | Saving, loading and the starting examples |
+| `docs/js/config.js` | The Google client ID (empty: no Google Calendar option) |
+| `docs/js/google.js` | Google sign-in and the Calendar API |
+| `docs/js/sync.js` | Calendar mode: app items ⇄ calendar events, copying without doubles |
 | `docs/sw.js` | Offline support |
 
 ### Run it locally

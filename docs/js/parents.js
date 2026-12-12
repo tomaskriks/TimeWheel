@@ -5,6 +5,8 @@ import { DAY_STYLES, dial, nowAndNext } from './day.js';
 import { EMOJI, shrinkPhoto } from './pictures.js';
 import { AVATARS, COLORS, newId, resetAll } from './store.js';
 import { $, ask, esc, icon, toast } from './util.js';
+import * as google from './google.js';
+import * as sync from './sync.js';
 import { dateWords } from './week.js';
 
 let state;
@@ -35,41 +37,46 @@ const daysText = (days) => days.length === 7 ? 'every day'
       : days.map((d) => DAY_SHORT[d]).join(', ');
 const whoText = (kids) => (kids && kids.length ? kids.map((k) => state.settings.kids[k] ? icon(state.settings.kids[k].avatar) : '').join('') : '');
 
+// The items shown and edited here: the phone's own, or in calendar mode the calendar's
+// (plus phone items still waiting to get there).
+const data = () => sync.viewState(state);
+const waitTag = (item) => (sync.isGoogle(state) && item.copyState === 'failed' ? ' · ⏳ not in the calendar yet' : '');
+
 function activityRows() {
-  const list = [...state.activities].sort((a, b) => toMin(a.start) - toMin(b.start));
+  const list = [...data().activities].sort((a, b) => toMin(a.start) - toMin(b.start));
   return list.map((a) => `<button class="row" data-edit="activity" data-id="${a.id}">
       ${icon(a.icon)}<span class="about"><b>${esc(a.word)}</b>
-      <small>${a.start}–${a.end} · ${daysText(a.days)}${onWeekView(a) ? ' · 📅' : ''}</small></span>
+      <small>${a.start}–${a.end} · ${daysText(a.days)}${onWeekView(a) ? ' · 📅' : ''}${waitTag(a)}</small></span>
       <span class="who">${whoText(a.kids)}</span><span class="swatch" style="background:${a.color}"></span>
     </button>`).join('') || '<p class="quiet">Nothing yet.</p>';
 }
 
 function eventRows() {
   const today = iso(new Date());
-  const list = [...state.events].sort((a, b) => a.date.localeCompare(b.date));
+  const list = [...data().events].sort((a, b) => a.date.localeCompare(b.date));
   return list.map((e) => {
     const past = !e.yearly && (e.endDate || e.date) < today;
     const when = `${dateWords(fromIso(e.date))}${e.endDate && e.endDate > e.date ? ` – ${dateWords(fromIso(e.endDate))}` : ''}`;
     return `<button class="row${past ? ' past' : ''}" data-edit="event" data-id="${e.id}">
       ${icon(e.icon)}<span class="about"><b>${esc(e.word)}</b>
-      <small>${when}${e.yearly ? ' · every year' : ''}${e.start ? ` · ${e.start}` : ''}${eventOnYear(e) ? ' · 🌍' : ''}${past ? ' · past' : ''}</small></span>
+      <small>${when}${e.yearly ? ' · every year' : ''}${e.start ? ` · ${e.start}` : ''}${eventOnYear(e) ? ' · 🌍' : ''}${past ? ' · past' : ''}${waitTag(e)}</small></span>
       <span class="who">${whoText(e.kids)}</span><span class="swatch" style="background:${e.color}"></span>
     </button>`;
   }).join('') || '<p class="quiet">Nothing yet.</p>';
 }
 
-const listOf = (kind) => (kind === 'activity' ? state.activities : kind === 'event' ? state.events : state.yearly);
+const listOf = (kind) => data()[sync.listName(kind)];
 const LEVELS = [['off', 'Off'], ['month', 'Month'], ['year', 'Month + 🌍']];
 const levelSeg = (level, attrs) => `<span class="seg3">${LEVELS.map(([v, label]) =>
   `<button type="button" class="${level === v ? 'on' : ''}" ${attrs} data-level="${v}">${label}</button>`).join('')}</span>`;
 
 // Family birthdays or the family's own holidays: tap the name to edit, the switch for where it shows.
 function yearlyRows(kind) {
-  const list = state.yearly.filter((y) => y.kind === kind)
+  const list = data().yearly.filter((y) => y.kind === kind)
     .sort((a, b) => a.date.slice(5).localeCompare(b.date.slice(5)));
   return list.map((y) => `<div class="setting holiday">
       <button class="row-edit" data-edit="${kind}" data-id="${y.id}">${icon(y.icon)}<span class="about"><b>${esc(y.word)}</b>
-        <small>${dateWords(fromIso(y.date))}${kind === 'birthday' ? ` ${fromIso(y.date).getFullYear()}` : ''}</small></span></button>
+        <small>${dateWords(fromIso(y.date))}${kind === 'birthday' ? ` ${fromIso(y.date).getFullYear()}` : ''}${waitTag(y)}</small></span></button>
       ${levelSeg(y.level, `data-ylevel="${y.id}"`)}</div>`).join('');
 }
 
@@ -99,6 +106,120 @@ function holidayRows() {
     return `<div class="setting holiday">${icon(h.icon)}<span class="about"><b>${h.word}</b><small>${dateWords(d)}</small></span>
       ${levelSeg(holidayLevel(state, h), `data-holiday="${h.id}"`)}</div>`;
   }).join('');
+}
+
+// ---------- sharing between phones ----------
+
+let calendars = null;   // the list to pick from while choosing a calendar
+const BEFORE_KEY = 'laiko-ratas-before-google';
+const hasBefore = () => { try { return Boolean(localStorage.getItem(BEFORE_KEY)); } catch { return false; } };
+
+function syncPanel() {
+  const on = sync.isGoogle(state);
+  const seg = `<span class="seg3 wide">
+    <button class="${on ? '' : 'on'}" data-mode="local">📱 Phone only</button>
+    <button class="${on ? 'on' : ''}" data-mode="google" ${google.googleReady() ? '' : 'disabled'}>📅 Google Calendar</button></span>`;
+  if (!google.googleReady()) {
+    return `${seg}<p class="note">Each phone keeps its own things; move them with a backup file below.
+      To share through a Google calendar instead, follow <b>SETUP-GOOGLE.md</b> in the app's GitHub repository
+      and paste the client ID into <code>docs/js/config.js</code>.</p>`;
+  }
+  if (calendars) {
+    return `${seg}<p class="note">Choose the shared calendar. The app reads and changes only this one.</p>
+      <div class="rows">${calendars.map((c) => `<button class="row" data-pickcal="${esc(c.id)}">
+        <span class="swatch" style="background:${esc(c.color || '#2AA9E0')}"></span>
+        <span class="about"><b>${esc(c.name)}</b><small>${c.primary ? 'your main calendar' : c.id === state.settings.google?.calendarId ? 'chosen before' : ''}</small></span></button>`).join('')
+        || '<p class="quiet">No calendars you can change. Create one in Google Calendar first (see SETUP-GOOGLE.md).</p>'}</div>
+      <button class="pill" data-cancelpick>Cancel</button>`;
+  }
+  if (!on) {
+    return `${seg}<p class="note">Now each phone keeps its own things. With Google Calendar, activities, dates,
+      birthdays and your own holidays live in one shared calendar that every phone reads and changes.
+      Faces, photos and the other settings stay on each phone; move them with <b>Save settings</b> below.</p>
+      ${hasBefore() ? '<button class="pill" data-restorebefore>↩ Load the backup made when switching</button>' : ''}`;
+  }
+  const g = state.settings.google;
+  const cloud = state.cloud || sync.emptyCloud();
+  const left = sync.notCopied(state).length;
+  const when = cloud.at ? new Date(cloud.at).toLocaleString('lt-LT', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'never';
+  return `${seg}
+    <div class="setting"><span class="about"><b>📅 ${esc(g.calendarName || 'Calendar')}</b>
+      <small>${google.signedIn() ? `Read ${when}` : `Not connected (last read ${when}). The kids still see that copy.`}</small></span>
+      <button class="pill strong" data-syncnow>${google.signedIn() ? '🔄 Sync now' : '🔑 Connect'}</button></div>
+    ${left ? `<p class="note"><b>${left} of this phone's own things are not in the calendar.</b>
+      Ones that failed to copy still show (⏳ in the lists above); the others are kept aside on this phone.</p>
+      <div class="buttons"><button class="pill" data-copyphone>Copy them into the calendar</button></div>` : ''}
+    ${cloud.skipped ? `<p class="note">${cloud.skipped} event(s) in the calendar repeat in a way the app can't show (e.g. every month, or all day every week) and are left out.</p>` : ''}
+    <div class="buttons"><button class="pill" data-changecal>Change calendar</button></div>`;
+}
+
+async function startGoogle() {
+  try {
+    if (!google.signedIn()) await google.signIn();
+    calendars = await google.writableCalendars();
+    calendars.sort((a, b) => (b.id === state.settings.google?.calendarId) - (a.id === state.settings.google?.calendarId) || a.primary - b.primary);
+    render();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function pickCalendar(id) {
+  const c = calendars.find((x) => x.id === id);
+  if (!c) return;
+  calendars = null;
+  const wasOn = sync.isGoogle(state);
+  if (!wasOn) {
+    // A safety copy of everything as it was, in case the switch goes wrong.
+    try { localStorage.setItem(BEFORE_KEY, JSON.stringify(state)); } catch { /* storage full: carry on */ }
+  }
+  if (wasOn && c.id !== state.settings.google.calendarId) {
+    // Phone items copied to the old calendar are not in the new one.
+    for (const l of ['activities', 'events', 'yearly']) for (const i of state[l]) { delete i.copyState; delete i.gId; }
+  }
+  state.settings.google = { calendarId: c.id, calendarName: c.name, color: c.color };
+  state.settings.mode = 'google';
+  state.cloud = sync.emptyCloud();
+  try {
+    await sync.pull(state);
+  } catch (e) {
+    toast(`Could not read the calendar: ${e.message}`);
+  }
+  commit();
+  const n = sync.notCopied(state).length;
+  if (n && await ask(`Copy this phone's ${n} activities, dates and birthdays into "${c.name}"? Without copying they are kept aside on this phone.`, 'Copy')) {
+    await copyPhone();
+  }
+}
+
+async function copyPhone() {
+  toast('Copying…');
+  const r = await sync.copyPhoneItems(state, (i, n) => toast(`Copying ${i} of ${n}…`));
+  try { await sync.pull(state); } catch { /* the copy is kept anyway */ }
+  commit();
+  if (!r.total) return;
+  toast(r.failed ? `${r.done} of ${r.total} copied – ${r.failed} not copied${r.lastError ? ` (${r.lastError.message})` : ''}. Try "Copy them" again later.`
+    : `All ${r.total} copied into the calendar`);
+}
+
+async function syncNow() {
+  try {
+    if (!google.signedIn()) await google.signIn();
+    await sync.pull(state);
+    commit();
+    toast('Up to date');
+  } catch (e) {
+    toast(e.message);
+    render();
+  }
+}
+
+async function leaveGoogle() {
+  if (!await ask('Stop using the calendar on this phone? It keeps a copy of everything in it, and works on its own again.', 'Stop')) return;
+  sync.leaveGoogle(state);
+  google.signOut();
+  commit();
+  toast('This phone works on its own again');
 }
 
 function render() {
@@ -158,13 +279,25 @@ function render() {
     </section>
 
     <section class="panel">
-      <h2>Backup</h2>
-      <p class="note">Everything is saved only on this phone. Save a backup file to move it to another phone.</p>
+      <h2>Sharing between phones</h2>
+      ${syncPanel()}
+    </section>
+
+    <section class="panel">
+      <h2>Files</h2>
+      <p class="note"><b>Backup</b> is everything. Loading it replaces what is on this phone.</p>
       <div class="buttons">
-        <button class="pill" data-export>⬇ Save backup</button>
-        <label class="pill">⬆ Load backup<input type="file" accept="application/json,.json" data-import hidden></label>
-        <button class="pill danger" data-reset>Start over</button>
+        <button class="pill" data-export>⬆ Save backup</button>
+        <label class="pill">⬇ Load backup<input type="file" accept="application/json,.json" data-import hidden></label>
       </div>
+      <p class="note">${sync.isGoogle(state) ? '<b>Settings</b> are what the calendar does not carry'
+        : '<b>Settings</b> are the things that stay on each phone with Google Calendar'}: kids, faces and photos,
+        the day dial, holidays, and photo pictures. Use it to set up the tablet or the other phone the same way.</p>
+      <div class="buttons">
+        <button class="pill" data-exportsettings>⬆ Save settings</button>
+        <label class="pill">⬇ Load settings<input type="file" accept="application/json,.json" data-importsettings hidden></label>
+      </div>
+      <div class="buttons"><button class="pill danger" data-reset>Start over</button></div>
     </section>`;
 }
 
@@ -298,13 +431,45 @@ function saveDraft() {
     if (item.endDate && item.endDate <= item.date) item.endDate = '';
     if (!item.start || !item.end || toMin(item.end) <= toMin(item.start)) { item.start = ''; item.end = ''; }
   }
-  const list = listOf(kind);
-  if (isNew) list.push(item);
-  else list.splice(list.findIndex((x) => x.id === item.id), 1, item);
-  $('editor').close();
+  store(kind, item, isNew);
+}
+
+// Saves an item: on the phone, or in calendar mode into the calendar (the editor stays open if that fails).
+async function store(kind, item, isNew) {
+  if (sync.isGoogle(state)) {
+    const btn = $('editor').querySelector('[data-save]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+    try {
+      await sync.saveItem(state, kind, item);
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
+      return void toast(`Not saved: ${e.message}`);
+    }
+  } else {
+    const list = listOf(kind);
+    if (isNew) list.push(item);
+    else list.splice(list.findIndex((x) => x.id === item.id), 1, item);
+  }
+  if ($('editor').open) $('editor').close();
   draft = null;
   commit();
   toast(`${item.word} saved`);
+}
+
+async function remove(kind, item) {
+  if (sync.isGoogle(state)) {
+    try {
+      await sync.deleteItem(state, kind, item);
+    } catch (e) {
+      return void toast(`Not deleted: ${e.message}`);
+    }
+  } else {
+    const list = listOf(kind);
+    list.splice(list.findIndex((x) => x.id === item.id), 1);
+  }
+  if ($('editor').open) $('editor').close();
+  draft = null;
+  commit();
 }
 
 // ---------- events ----------
@@ -332,8 +497,10 @@ function bind() {
     if (av) return void openFacePicker(Number(av.dataset.avatar));
     const ylev = t.closest('[data-ylevel]');
     if (ylev) {
-      const y = state.yearly.find((x) => x.id === ylev.dataset.ylevel);
-      if (y) y.level = ylev.dataset.level;
+      const y = data().yearly.find((x) => x.id === ylev.dataset.ylevel);
+      if (!y) return;
+      if (sync.isGoogle(state)) return void store(y.kind, { ...y, level: ylev.dataset.level }, false);
+      y.level = ylev.dataset.level;
       return void commit();
     }
     const hol = t.closest('[data-holiday]');
@@ -341,6 +508,21 @@ function bind() {
     const num = t.closest('[data-numbers]');
     if (num) { state.settings.numbers = num.dataset.numbers; return void commit(); }
     if (t.closest('[data-export]')) return void exportBackup();
+    if (t.closest('[data-exportsettings]')) return void exportSettings();
+    const mode = t.closest('[data-mode]');
+    if (mode) {
+      if (mode.dataset.mode === 'google' && !sync.isGoogle(state)) return void startGoogle();
+      if (mode.dataset.mode === 'local' && sync.isGoogle(state)) return void leaveGoogle();
+      if (mode.dataset.mode === 'local') { calendars = null; return void render(); }
+      return;
+    }
+    const pick = t.closest('[data-pickcal]');
+    if (pick) return void pickCalendar(pick.dataset.pickcal);
+    if (t.closest('[data-cancelpick]')) { calendars = null; return void render(); }
+    if (t.closest('[data-changecal]')) return void startGoogle();
+    if (t.closest('[data-syncnow]')) return void syncNow();
+    if (t.closest('[data-copyphone]')) return void copyPhone();
+    if (t.closest('[data-restorebefore]')) return void restoreBefore();
     if (t.closest('[data-reset]')) {
       ask('Delete everything and start again with the examples?', 'Delete everything')
         .then((yes) => { if (yes) { resetAll(); location.reload(); } });
@@ -358,6 +540,7 @@ function bind() {
     if (d.kidname !== undefined) { state.settings.kids[d.kidname].name = t.value.trim() || `Kid ${Number(d.kidname) + 1}`; api.save(); }
     if (d.kidbday !== undefined) { state.settings.kids[d.kidbday].birthday = t.value; api.save(); }
     if (d.import !== undefined && t.files[0]) importBackup(t.files[0]);
+    if (d.importsettings !== undefined && t.files[0]) importSettings(t.files[0]);
   });
 
   const ed = $('editor');
@@ -372,11 +555,7 @@ function bind() {
     if (d.delete !== undefined) {
       const { kind, item } = draft;
       if (!await ask(`Delete ${item.word || 'this'}?`, 'Delete')) return;
-      const list = listOf(kind);
-      list.splice(list.findIndex((x) => x.id === item.id), 1);
-      ed.close();
-      draft = null;
-      return void commit();
+      return void remove(kind, item);
     }
     if (draft.kind === 'face') {
       if (d.emoji) return void setFace(d.emoji);
@@ -429,27 +608,96 @@ async function removeKid(index) {
   commit();
 }
 
-function exportBackup() {
-  const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
+// On a phone this opens the share sheet (Drive, Messenger, e-mail, Files…); elsewhere it downloads.
+async function shareFile(name, text) {
+  const file = new File([text], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: name });
+      return;
+    }
+  } catch (e) {
+    if (e.name === 'AbortError') return;   // closed the share sheet
+  }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `laiko-ratas-${iso(new Date())}.json`;
+  a.href = URL.createObjectURL(file);
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+function exportBackup() {
+  shareFile(`laiko-ratas-${iso(new Date())}.json`, JSON.stringify(state, null, 1));
+}
+
+// Puts a full backup's things on this phone. A backup from a phone in calendar mode carries
+// the calendar's copy; it becomes this phone's own things.
+function applyBackup(backup) {
+  const b = structuredClone(backup);
+  b.yearly = Array.isArray(b.yearly) ? b.yearly : [];
+  if (b.settings.mode === 'google') sync.leaveGoogle(b);
+  const keep = { mode: state.settings.mode, google: state.settings.google };
+  state.settings = { ...state.settings, ...b.settings, ...keep };
+  state.photos = { ...(b.photos || {}) };
+  for (const l of ['activities', 'events', 'yearly']) {
+    // In calendar mode these are this phone's own things, kept aside until copied.
+    state[l] = b[l].map(({ copyState, gId, ...item }) => item);
+  }
+}
+
 async function importBackup(file) {
   try {
-    const data = JSON.parse(await file.text());
-    if (!data.settings || !Array.isArray(data.activities) || !Array.isArray(data.events)) throw new Error('not ours');
-    if (!await ask('Replace everything on this phone with the backup?', 'Replace')) return;
-    state.settings = { ...state.settings, ...data.settings };
-    state.activities = data.activities;
-    state.events = data.events;
-    state.yearly = Array.isArray(data.yearly) ? data.yearly : [];
+    const backup = JSON.parse(await file.text());
+    if (!backup.settings || !Array.isArray(backup.activities) || !Array.isArray(backup.events)) throw new Error('not ours');
+    if (!await ask(sync.isGoogle(state)
+      ? 'Replace the settings and this phone\'s own things with the backup? The calendar is not changed; use "Copy them" to put the backup\'s things into it.'
+      : 'Replace everything on this phone with the backup?', 'Replace')) return;
+    applyBackup(backup);
     commit();
     toast('Backup loaded');
   } catch {
     toast('That file is not a Laiko ratas backup');
+  }
+}
+
+async function restoreBefore() {
+  if (!await ask('Go back to everything as it was when this phone switched to Google Calendar?', 'Go back')) return;
+  try {
+    applyBackup(JSON.parse(localStorage.getItem(BEFORE_KEY)));
+    commit();
+    toast('Back as it was');
+  } catch {
+    toast('That backup could not be read');
+  }
+}
+
+// Settings: what stays on each phone in calendar mode.
+function exportSettings() {
+  const { mode, ...settings } = state.settings;
+  shareFile(`laiko-ratas-settings-${iso(new Date())}.json`,
+    JSON.stringify({ app: 'laiko-ratas', type: 'settings', version: 1, settings, photos: state.photos || {} }, null, 1));
+}
+
+async function importSettings(file) {
+  try {
+    const f = JSON.parse(await file.text());
+    if (f.app !== 'laiko-ratas' || f.type !== 'settings' || !f.settings) {
+      return void toast(Array.isArray(f.activities) ? 'That is a full backup: use Load backup' : 'That file is not Laiko ratas settings');
+    }
+    if (!await ask('Replace the kids, faces and other settings on this phone with the ones in the file?', 'Replace')) return;
+    const { mode, google: g, ...rest } = f.settings;
+    state.settings = { ...state.settings, ...rest };
+    // The calendar choice comes along only if this phone has none yet.
+    if (!state.settings.google?.calendarId && g?.calendarId) state.settings.google = g;
+    state.photos = { ...(state.photos || {}), ...(f.photos || {}) };
+    if (state.cloud) {
+      for (const l of ['activities', 'events', 'yearly']) {
+        for (const item of state.cloud[l]) if (state.photos[item.id]) item.icon = state.photos[item.id];
+      }
+    }
+    commit();
+    toast('Settings loaded');
+  } catch {
+    toast('That file is not Laiko ratas settings');
   }
 }
