@@ -127,8 +127,9 @@ export function eventsOn(state, day, kid = null) {
     if (!k.birthday) return;
     const b = fromIso(k.birthday);
     if (b.getMonth() === day.getMonth() && b.getDate() === day.getDate() && day >= b) {
-      list.push({ id: `b-${i}`, word: 'GIMTADIENIS', icon: '🎂', color: '#F15BB5', kind: 'birthday',
-        badge: k.avatar, who: k.avatar, kidIndex: i, age: day.getFullYear() - b.getFullYear(), onYear: true });
+      // Shown like the family birthdays: the kid's face or photo with a cake, and "JONAS – GIMTADIENIS".
+      list.push({ id: `b-${i}`, word: k.name ? `${k.name.toLocaleUpperCase('lt')} – GIMTADIENIS` : 'GIMTADIENIS', icon: k.avatar, color: '#F15BB5', kind: 'birthday',
+        badge: '🎂', who: k.avatar, ringIcon: k.avatar, kidIndex: i, age: day.getFullYear() - b.getFullYear(), onYear: true });
     }
   });
   // Family birthdays (the person's picture, with a cake) and the family's own holidays.
@@ -139,7 +140,7 @@ export function eventsOn(state, day, kid = null) {
     const onYear = y.level !== 'month';
     if (y.kind === 'birthday') {
       if (day < d) continue;   // not born yet
-      list.push({ id: `y-${y.id}`, word: y.word, icon: y.icon, color: y.color, kind: 'birthday',
+      list.push({ id: `y-${y.id}`, word: `${y.word} – GIMTADIENIS`, icon: y.icon, color: y.color, kind: 'birthday',
         badge: '🎂', who: y.icon, ringIcon: y.icon, age: day.getFullYear() - d.getFullYear(), onYear });
     } else {
       list.push({ id: `y-${y.id}`, word: y.word, icon: y.icon, color: y.color, kind: 'holiday', onYear });
